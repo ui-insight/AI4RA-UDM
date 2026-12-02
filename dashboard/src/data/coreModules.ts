@@ -14,6 +14,7 @@ export const coreModuleGroups: CoreModuleGroup[] = [
     tables: [
       'Personnel',
       'PersonnelCredential',
+      'PersonnelIdentifier',
       'Organization',
       'OrganizationCapability',
       'OrganizationIdentifier',

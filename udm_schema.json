@@ -317,7 +317,7 @@
       "description": "Two mechanisms touch the question 'when did this change?' and each answers a different scope.",
       "mechanisms": {
         "Updated_At": "Marks the moment of the most recent write to the row. Single timestamp, overwritten on every update; preserves no history. Answers: is this row stale.",
-        "Versioned storage": "Dolt, Trino on Apache Iceberg, temporal tables in Postgres / SQL Server — the storage layer captures full row history with transaction metadata (actor, timestamp). Time-travel queries reconstruct any field's prior value at any past point in time without application instrumentation. Answers: what did column X look like on date D, and which business events touched this row."
+        "Versioned storage": "Dolt, Trino on Apache Iceberg, temporal tables in Postgres / SQL Server \u2014 the storage layer captures full row history with transaction metadata (actor, timestamp). Time-travel queries reconstruct any field's prior value at any past point in time without application instrumentation. Answers: what did column X look like on date D, and which business events touched this row."
       },
       "conflict_resolution": "Updated_At marks the latest write; any history question deeper than that resolves at the storage layer. The 'Audit record shape' pattern (vignettes/udm-patterns.md) documents the canonical projected shape."
     },
@@ -449,7 +449,7 @@
             "description": "Individuals involved in research administration: faculty, staff, students, postdocs, fellows, external collaborators, and sponsor-side contacts.",
             "notes": {
               "external_disambiguation": "A sponsor program officer, an industry collaborator, and an external committee member all carry Person_Type = 'External'. Their affiliation is disambiguated by the Organization their Home_Organization_ID points at. That Organization's OrganizationCapability rows declare its functional role.",
-              "dedup_priority": "External Personnel rarely carry an institutional identifier the operating institution knows. Recommended dedup keys in priority order: ORCID when available; Primary_Email when available; (Home_Organization_ID, Home_Organization_Identifier) when known."
+              "dedup_priority": "External Personnel rarely carry an institutional identifier the operating institution knows. Recommended dedup keys in priority order: an ORCID in PersonnelIdentifier when available; Primary_Email when available; (Home_Organization_ID, Home_Organization_Identifier) when known."
             },
             "columns": {
               "Personnel_ID": {
@@ -498,13 +498,6 @@
                 "pii": true,
                 "description": "Unique when not null",
                 "synonyms": "Email, Work Email, Institutional Email"
-              },
-              "ORCID": {
-                "type": "ShortCode",
-                "required": false,
-                "pii": true,
-                "description": "Format 0000-0000-0000-0000; unique when not null",
-                "synonyms": "ORCID iD, Open Researcher ID"
               },
               "Home_Organization_ID": {
                 "type": "ID",
@@ -566,15 +559,12 @@
                 "rule": "Primary_Email is unique across the table when not null."
               },
               {
-                "rule": "ORCID is unique across the table when not null."
-              },
-              {
                 "rule": "(Home_Organization_ID, Home_Organization_Identifier) is unique when Home_Organization_Identifier is not null."
               }
             ]
           },
           "PersonnelCredential": {
-            "description": "A person-level credential or identifier the institution needs to hold itself. Two scope rules: sponsor-system identifiers (eRA Commons, NSF FastLane) always in scope; HR-domain credentials in scope only for non-employee Personnel where HRIS does not apply. Standing authorities (authorized organizational representative, signatory delegate, empowered official) are credentials too: what a person is registered or certified to do, independent of any record.",
+            "description": "A person-level credential the institution needs to hold itself: something issued or verified that can expire or be revoked. HR-domain credentials are in scope only for non-employee Personnel where HRIS does not apply. Standing authorities (authorized organizational representative, signatory delegate, empowered official) are credentials too: what a person is registered or certified to do, independent of any record. A person's IDs in other systems, such as ORCID or an eRA Commons ID, are in PersonnelIdentifier.",
             "columns": {
               "PersonnelCredential_ID": {
                 "type": "ID",
@@ -598,9 +588,6 @@
                   "Citizenship",
                   "Visa_Status",
                   "Permanent_Resident_Status",
-                  "eRA_Commons_ID",
-                  "NSF_FastLane_ID",
-                  "Sponsor_Login_ID",
                   "CITI_Training",
                   "IRB_Training",
                   "IACUC_Training",
@@ -622,15 +609,6 @@
                   },
                   "Permanent_Resident_Status": {
                     "definition": "Lawful permanent residency"
-                  },
-                  "eRA_Commons_ID": {
-                    "definition": "NIH eRA Commons username"
-                  },
-                  "NSF_FastLane_ID": {
-                    "definition": "NSF identifier"
-                  },
-                  "Sponsor_Login_ID": {
-                    "definition": "Login identity in another sponsor system"
                   },
                   "CITI_Training": {
                     "definition": "CITI Program research training completion"
@@ -666,15 +644,15 @@
                     "definition": "A credential not listed"
                   }
                 },
-                "description": "What the credential is: a citizenship or visa fact, a sponsor-system identity, a training completion, a clearance, or a standing authority such as the authorized organizational representative registration. Being central pre-award staff does not make someone an AOR; the registration does",
-                "synonyms": "Identifier Type, Credential Category"
+                "description": "What the credential is: a citizenship or visa fact, a training completion, a clearance, or a standing authority such as the authorized organizational representative registration. Being central pre-award staff does not make someone an AOR; the registration does",
+                "synonyms": "Credential Category"
               },
               "Credential_Value": {
                 "type": "MediumName",
                 "required": true,
-                "description": "The credential's value (ISO 3166 country code, eRA Commons username, clearance level, etc.)",
+                "description": "The credential's value (ISO 3166 country code, clearance level, the AOR registry identifier, etc.)",
                 "pii": true,
-                "synonyms": "Credential, Identifier Value"
+                "synonyms": "Credential"
               },
               "Issuing_Authority_Organization_ID": {
                 "type": "ID",
@@ -747,6 +725,85 @@
                 "description": "Free-text notes about this credential"
               }
             }
+          },
+          "PersonnelIdentifier": {
+            "description": "A person's ID in another system: ORCID, eRA Commons ID, NSF ID, or a login at another sponsor system. One row per identifier; a person may carry several. Parallels OrganizationIdentifier. These are research administration identifiers that HRIS does not hold, so they are in scope for any Personnel, employee or external.",
+            "columns": {
+              "PersonnelIdentifier_ID": {
+                "type": "ID",
+                "primary_key": true,
+                "required": true,
+                "description": "PK"
+              },
+              "Personnel_ID": {
+                "type": "ID",
+                "required": true,
+                "references": {
+                  "table": "Personnel",
+                  "column": "Personnel_ID"
+                },
+                "description": "The Personnel this identifier belongs to"
+              },
+              "Identifier_Type": {
+                "type": "Status",
+                "required": true,
+                "allowed_values": [
+                  "ORCID",
+                  "eRA_Commons_ID",
+                  "NSF_ID",
+                  "Sponsor_Login_ID",
+                  "Other"
+                ],
+                "value_definitions": {
+                  "ORCID": {
+                    "definition": "ORCID iD, in the form 0000-0000-0000-000X"
+                  },
+                  "eRA_Commons_ID": {
+                    "definition": "NIH eRA Commons username"
+                  },
+                  "NSF_ID": {
+                    "definition": "The NSF ID from Research.gov, which replaced the FastLane ID"
+                  },
+                  "Sponsor_Login_ID": {
+                    "definition": "Login identity in another sponsor system; Issuing_Authority_Organization_ID names the sponsor"
+                  },
+                  "Other": {
+                    "definition": "An identifier not listed; Issuing_Authority_Organization_ID names who issued it"
+                  }
+                },
+                "description": "Constrained: ORCID / eRA_Commons_ID / NSF_ID / Sponsor_Login_ID / Other",
+                "synonyms": "ID Type, Identifier Type"
+              },
+              "Identifier_Value": {
+                "type": "ShortCode",
+                "required": true,
+                "pii": true,
+                "description": "The identifier value",
+                "synonyms": "Identifier, ORCID iD, eRA Commons ID, NSF ID"
+              },
+              "Issuing_Authority_Organization_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Organization",
+                  "column": "Organization_ID"
+                },
+                "description": "The organization that issued or maintains this identifier. Required for Sponsor_Login_ID and Other"
+              },
+              "Notes": {
+                "type": "LongText",
+                "required": false,
+                "description": "Free-text notes about this identifier"
+              }
+            },
+            "constraints": [
+              {
+                "rule": "Issuing_Authority_Organization_ID is not null when Identifier_Type is Sponsor_Login_ID or Other."
+              },
+              {
+                "rule": "(Identifier_Type, Identifier_Value) is unique when Is_Active = true, except for Sponsor_Login_ID and Other, where (Identifier_Type, Issuing_Authority_Organization_ID, Identifier_Value) is unique when Is_Active = true."
+              }
+            ]
           },
           "Organization": {
             "description": "Institutional entities that participate in research funding flows: sponsors, academic units, subrecipients, vendors, committees.",
@@ -1000,7 +1057,7 @@
             }
           },
           "OrganizationIdentifier": {
-            "description": "External identifiers an Organization carries: UEI, EIN, DUNS, CAGE, IPF, IPEDS_ID, sponsor-issued codes. Parallels PersonnelCredential for people.",
+            "description": "External identifiers an Organization carries: UEI, EIN, DUNS, CAGE, IPF, IPEDS_ID, sponsor-issued codes. Parallels PersonnelIdentifier for people.",
             "columns": {
               "OrganizationIdentifier_ID": {
                 "type": "ID",
@@ -1335,7 +1392,7 @@
                   "column": "AllowedValue_ID"
                 },
                 "value_group": "FundingMechanism",
-                "description": "The sponsor's funding mechanism for the opportunity",
+                "description": "The funding mechanism the opportunity usually takes. It is the default for each proposal's own Proposal.Mechanism_Value_ID, since one opportunity can take proposals under several mechanisms",
                 "recommended_values": [
                   "Research_Project",
                   "Center_Or_Program",
@@ -2025,7 +2082,7 @@
                   "column": "AllowedValue_ID"
                 },
                 "value_group": "FundingMechanism",
-                "description": "The sponsor's funding mechanism applied for",
+                "description": "The sponsor's funding mechanism applied for. Pre-filled at Proposal insert from the RFA's Mechanism_Value_ID when the RFA has one. May be changed afterward, since one opportunity can take proposals under several mechanisms",
                 "synonyms": "Funding Mechanism, Activity Code",
                 "recommended_values": [
                   "Research_Project",
@@ -2418,7 +2475,7 @@
             ]
           },
           "Award": {
-            "description": "A funded grant, contract, or cooperative agreement — also called a 'project' or 'grant' in many institutional systems. The central post-award entity. Award represents inbound funding; Subaward represents the outbound symmetric case.",
+            "description": "A funded grant, contract, or cooperative agreement \u2014 also called a 'project' or 'grant' in many institutional systems. The central post-award entity. Award represents inbound funding; Subaward represents the outbound symmetric case.",
             "columns": {
               "Award_ID": {
                 "type": "ID",
@@ -2707,7 +2764,7 @@
                 "description": "The current PI when in single-PI mode; null when in Multi_PI mode or when no PI is active. Query-convenience denormalization parallel to Current_End_Date and Current_Total_Funded. TeamRole remains canonical for full team membership.",
                 "synonyms": "Lead Investigator, Principal Investigator, PI",
                 "derived": {
-                  "rule": "The Personnel_ID of the unique active TeamRole row on this Award where Role_Value_ID resolves to canonical 'PI' and the row is active on today's date (Start_Date <= today AND (End_Date IS NULL OR End_Date >= today)). Null when no such row exists — either the Award is in Multi_PI mode or no PI/Multi_PI rows are active (community-partner Subaward case). The exclusivity rule on TeamRole guarantees at most one active PI row in single-PI mode.",
+                  "rule": "The Personnel_ID of the unique active TeamRole row on this Award where Role_Value_ID resolves to canonical 'PI' and the row is active on today's date (Start_Date <= today AND (End_Date IS NULL OR End_Date >= today)). Null when no such row exists \u2014 either the Award is in Multi_PI mode or no PI/Multi_PI rows are active (community-partner Subaward case). The exclusivity rule on TeamRole guarantees at most one active PI row in single-PI mode.",
                   "recompute_triggers": "On insert/update of any TeamRole row on this Award; on the daily rollover that may change which rows are active on today's date."
                 }
               },
@@ -4394,7 +4451,7 @@
               "If the sponsor action issues a new Award_Number that is part of an incremental segment under the same prime, it is a new Award with Parent_Award_ID set to the predecessor.",
               "If the sponsor action issues a new Award_Number through a competing renewal that supersedes a prior award identity, it is a new Award with Previous_Award_ID set to the predecessor (parallel to Proposal.Previous_Proposal_ID)."
             ],
-            "subaward_rule": "Modification vs new Subaward with Parent_Subaward_ID (cascading or amended subawards under the same prime). Subaward competing-renewal lineage flows through the Prime Award chain — when the prime renews to a new Award, a new Subaward at the same subrecipient is created under the new Prime; the predecessor Subaward is end-dated on the old Prime. No Previous_Subaward_ID column is needed."
+            "subaward_rule": "Modification vs new Subaward with Parent_Subaward_ID (cascading or amended subawards under the same prime). Subaward competing-renewal lineage flows through the Prime Award chain \u2014 when the prime renews to a new Award, a new Subaward at the same subrecipient is created under the new Prime; the predecessor Subaward is end-dated on the old Prime. No Previous_Subaward_ID column is needed."
           },
           {
             "name": "Group_ID and Originating_Proposal_ID",

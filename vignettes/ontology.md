@@ -253,7 +253,7 @@ The tables organize into core modules plus implementation tables:
 
 | Core module | Tables |
 |---|---|
-| **Actors** | Personnel, PersonnelCredential, Organization, OrganizationCapability, OrganizationIdentifier, OrganizationRole, ContactDetails |
+| **Actors** | Personnel, PersonnelCredential, PersonnelIdentifier, Organization, OrganizationCapability, OrganizationIdentifier, OrganizationRole, ContactDetails |
 | **Funding Cycle** | RFA, RFARequirement, Proposal, SubmissionAttempt, PreAwardAuthorization, Award, Modification, Subaward, Negotiation, Terms, Deliverable, Report, Closeout |
 | **Effort** | TeamRole, Effort |
 | **Finance** | Budget, Fund, Account, FinanceCode, Transaction, RateAgreement, IndirectRate, Payment, CostShare, Equipment |
@@ -269,13 +269,17 @@ Domains refer to research-administration organizational concepts. AllowedValues 
 
 Individuals involved in research administration: faculty, staff, students, postdocs, fellows, external collaborators, and sponsor-side contacts. Identified by `Person_Type` (Faculty / Staff / Student / Postdoc / Resident / Fellow / External). External Personnel are disambiguated by the Organization their `Home_Organization_ID` points at — a sponsor program officer's Home_Organization is the sponsor; an industry collaborator's is the company.
 
-PII-sensitive fields: `First_Name`, `Middle_Name`, `Last_Name`, `Primary_Email`, `ORCID`.
+PII-sensitive fields: `First_Name`, `Middle_Name`, `Last_Name`, `Primary_Email`, and `PersonnelIdentifier.Identifier_Value`.
 
-Deduplication priority: `ORCID` → `Primary_Email` → `(Home_Organization_ID, Home_Organization_Identifier)`. External Personnel without any of these may accumulate duplicates that the institution reconciles via batch matching.
+Deduplication priority: an ORCID in PersonnelIdentifier → `Primary_Email` → `(Home_Organization_ID, Home_Organization_Identifier)`. External Personnel without any of these may accumulate duplicates that the institution reconciles via batch matching.
 
 ### PersonnelCredential
 
-Person-level credentials and identifiers the institution holds: eRA Commons ID, NSF FastLane ID, sponsor login IDs (always in scope); citizenship, visa status, training history, security clearances (in scope only for non-employee Personnel where HRIS does not apply). For employees, HR-domain credentials live in HRIS and the UDM does not duplicate.
+Person-level credentials the institution holds: things issued or verified that can expire or be revoked. Citizenship, visa status, training history, and security clearances are in scope only for non-employee Personnel where HRIS does not apply; for employees, they live in HRIS and the UDM does not duplicate. Standing authorities, such as the authorized organizational representative registration, are credentials for anyone.
+
+### PersonnelIdentifier
+
+A person's IDs in other systems: ORCID, eRA Commons ID, NSF ID, and logins at other sponsor systems. One row per identifier, in scope for any Personnel, employee or external. Parallels OrganizationIdentifier.
 
 ### Organization
 
@@ -289,7 +293,7 @@ The functional roles an Organization plays. NIH is both a Sponsor and (in inter-
 
 ### OrganizationIdentifier
 
-External identifiers an Organization carries: UEI, EIN, DUNS, CAGE, IPF, IPEDS, sponsor-issued codes. One row per identifier; an Organization usually carries several across federal and institutional registries. Parallels PersonnelCredential for people.
+External identifiers an Organization carries: UEI, EIN, DUNS, CAGE, IPF, IPEDS, sponsor-issued codes. One row per identifier; an Organization usually carries several across federal and institutional registries. Parallels PersonnelIdentifier for people.
 
 ### OrganizationRole
 
