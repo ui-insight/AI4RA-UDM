@@ -70,7 +70,7 @@ Two laws govern every module, core or optional:
 
 | Core module | Tables |
 |---|---|
-| **Actors** | Personnel, PersonnelCredential, Organization, OrganizationCapability, OrganizationIdentifier, OrganizationRole, ContactDetails |
+| **Actors** | Personnel, PersonnelCredential, PersonnelIdentifier, Organization, OrganizationCapability, OrganizationIdentifier, OrganizationRole, ContactDetails |
 | **Funding Cycle** | RFA, RFARequirement, Proposal, SubmissionAttempt, PreAwardAuthorization, Award, Modification, Subaward, Negotiation, Terms, Deliverable, Report, Closeout |
 | **Effort** | TeamRole, Effort |
 | **Finance** | Budget, Fund, Account, FinanceCode, Transaction, RateAgreement, IndirectRate, Payment, CostShare, Equipment |
@@ -457,8 +457,9 @@ The following rules require enforcement beyond what a single column declaration 
 |---|---|
 | Organization | `Sponsor_Type` is required when the Organization has an OrganizationCapability row with `Capability_Value` resolving to `Sponsor` or `Subrecipient` |
 | Personnel | `Primary_Email` is unique across the table when not null |
-| Personnel | `ORCID` is unique across the table when not null |
 | Personnel | `(Home_Organization_ID, Home_Organization_Identifier)` is unique when `Home_Organization_Identifier` is not null |
+| PersonnelIdentifier | `Issuing_Authority_Organization_ID` is not null when `Identifier_Type` is `Sponsor_Login_ID` or `Other` |
+| PersonnelIdentifier | `(Identifier_Type, Identifier_Value)` is unique when `Is_Active = true`, except for `Sponsor_Login_ID` and `Other`, where `(Identifier_Type, Issuing_Authority_Organization_ID, Identifier_Value)` is unique when `Is_Active = true` |
 | OrganizationIdentifier | `(Identifier_Type, Identifier_Value)` is unique within the institution when `Is_Active = true` |
 | ContactDetails | Exactly one of `Personnel_ID` or `Organization_ID` is non-null |
 | Communication | Exactly one of `External_Personnel_ID` or `External_Party_Name` is non-null. Every Communication row identifies its external party either via FK to Personnel or via free-text name |
@@ -662,33 +663,47 @@ Individuals involved in research administration: faculty, staff, students, postd
 | Last_Name | ShortName | required | PII |
 | Suffix | ShortCode | optional | |
 | Primary_Email | MediumName | optional | PII; unique when not null |
-| ORCID | ShortCode | optional | PII; format 0000-0000-0000-0000; unique when not null |
 | Home_Organization_ID | ID | required | → Organization. The Organization the person primarily affiliates with: their academic department for internal Personnel; their employing institution for external Personnel (a program officer at NSF references NSF; an industry collaborator references the company). Renamed from Department_Organization_ID to clarify that the field covers both internal departmental affiliation and external employer affiliation |
 | Home_Organization_Identifier | ShortCode | optional | The identifier this person carries at their `Home_Organization` (the institutional person identifier, NetID, or EmpID for an internal employee; NSF's internal PO identifier for an NSF program officer; the vendor's internal contact ID for a vendor contact). Unique within `Home_Organization_ID` when not null. The institution's primary deduplication key for Personnel rows |
 | Person_Type | Status | required | Constrained: Faculty / Staff / Student / Postdoc / Resident / Fellow / External |
 
 **Disambiguating "External" personnel.** A sponsor program officer, an industry collaborator, and an external committee member all carry `Person_Type = 'External'`. Their affiliation is disambiguated by the Organization their `Home_Organization_ID` points at. That Organization's OrganizationCapability rows declare its functional role. A sponsor PO's Home_Organization points at an Organization with Capability = 'Sponsor'; an industry collaborator's points at an Organization with Capability = 'Vendor' (or just an external Organization with `Organization_Type = 'External'`); an external committee member's points at an Organization with Capability = 'Committee'. The Personnel row does not duplicate this classification.
 
-**Deduplicating sponsor-side and external Personnel.** External Personnel rarely carry an institutional identifier the operating institution knows. The recommended dedup keys, in priority order: `ORCID` when available; `Primary_Email` when available; `(Home_Organization_ID, Home_Organization_Identifier)` when the external organization's internal ID for the person is known and the institution chooses to store it. When none of these is populated (a common case for sponsor program officers known only by name and agency), the institution accepts that duplicate Personnel rows may accumulate and reconciles via batch matching as part of its data-quality workflow.
+**Deduplicating sponsor-side and external Personnel.** External Personnel rarely carry an institutional identifier the operating institution knows. The recommended dedup keys, in priority order: an ORCID in PersonnelIdentifier when available; `Primary_Email` when available; `(Home_Organization_ID, Home_Organization_Identifier)` when the external organization's internal ID for the person is known and the institution chooses to store it. When none of these is populated (a common case for sponsor program officers known only by name and agency), the institution accepts that duplicate Personnel rows may accumulate and reconciles via batch matching as part of its data-quality workflow.
 
 #### PersonnelCredential
 
-A person-level credential or identifier the institution needs to hold itself. Two scope rules:
+A person-level credential the institution needs to hold itself: something issued or verified that can expire or be revoked.
 
-- **Sponsor-system identifiers** (eRA Commons ID, NSF FastLane ID, Sponsor_Login_ID): always in scope for any Personnel, employee or external. These are RA-domain identifiers; HRIS does not hold them.
 - **HR-domain credentials** (Citizenship, Visa_Status, training history, security clearances): in scope only for non-employee Personnel where HRIS does not apply (external Co-Investigators, sponsor program officers, subrecipient PIs, visiting scholars, community-partner contacts). For employees, these live in HRIS and the UDM does not duplicate.
+- **Standing authorities** (Authorized_Organizational_Representative, Signatory_Delegate, Empowered_Official): what a person is registered or certified to do, independent of any record.
+
+A person's IDs in other systems, such as ORCID or an eRA Commons ID, are in PersonnelIdentifier.
 
 | Column | Type | Required | Notes |
 |---|---|---|---|
 | PersonnelCredential_ID | ID | required | PK |
 | Personnel_ID | ID | required | → Personnel |
-| Credential_Type | Status | required | Constrained: Citizenship / Visa_Status / Permanent_Resident_Status / eRA_Commons_ID / NSF_FastLane_ID / Sponsor_Login_ID / CITI_Training / IRB_Training / IACUC_Training / Biosafety_Training / Export_Control_Training / Security_Clearance / Background_Check / Authorized_Organizational_Representative / Signatory_Delegate / Empowered_Official / Other |
-| Credential_Value | MediumName | required | PII. The credential's value (ISO 3166 country code for Citizenship, the eRA Commons username, a clearance level, etc.) |
+| Credential_Type | Status | required | Constrained: Citizenship / Visa_Status / Permanent_Resident_Status / CITI_Training / IRB_Training / IACUC_Training / Biosafety_Training / Export_Control_Training / Security_Clearance / Background_Check / Authorized_Organizational_Representative / Signatory_Delegate / Empowered_Official / Other |
+| Credential_Value | MediumName | required | PII. The credential's value (ISO 3166 country code for Citizenship, a clearance level, the AOR registry identifier, etc.) |
 | Issuing_Authority_Organization_ID | ID | optional | → Organization. The issuing or attesting authority |
 | Issued_Date | Date | optional | |
 | Expiration_Date | Date | optional | Null when the credential does not expire |
 | Verification_Date | Date | optional | When the institution last verified this credential |
 | Credential_Status | Status | required | Constrained: Active / Expired / Revoked / Pending_Verification |
+| Notes | LongText | optional | |
+
+#### PersonnelIdentifier
+
+A person's ID in another system: ORCID, eRA Commons ID, NSF ID, or a login at another sponsor system. One row per identifier; a person may carry several. Parallels OrganizationIdentifier. These are research administration identifiers that HRIS does not hold, so they are in scope for any Personnel, employee or external.
+
+| Column | Type | Required | Notes |
+|---|---|---|---|
+| PersonnelIdentifier_ID | ID | required | PK |
+| Personnel_ID | ID | required | → Personnel |
+| Identifier_Type | Status | required | Constrained: ORCID / eRA_Commons_ID / NSF_ID / Sponsor_Login_ID / Other. `NSF_ID` is the NSF ID from Research.gov, which replaced the FastLane ID |
+| Identifier_Value | ShortCode | required | PII. The identifier value; an ORCID iD takes the form 0000-0000-0000-000X |
+| Issuing_Authority_Organization_ID | ID | optional | → Organization. The organization that issued or maintains this identifier. Required for `Sponsor_Login_ID` and `Other` |
 | Notes | LongText | optional | |
 
 #### Organization
@@ -724,7 +739,7 @@ A given (Organization, Capability) pair appears at most once with no Effective_E
 
 #### OrganizationIdentifier
 
-External identifiers an Organization carries: UEI, EIN, DUNS, CAGE, IPF, IPEDS_ID, sponsor-issued codes. One row per identifier; an Organization usually carries several across federal and institutional registries. Parallels PersonnelCredential for people.
+External identifiers an Organization carries: UEI, EIN, DUNS, CAGE, IPF, IPEDS_ID, sponsor-issued codes. One row per identifier; an Organization usually carries several across federal and institutional registries. Parallels PersonnelIdentifier for people.
 
 | Column | Type | Required | Notes |
 |---|---|---|---|
@@ -779,7 +794,7 @@ A funding opportunity announcement (program announcement, solicitation, BAA, RFP
 | RFA_Number | ShortCode | required | Sponsor-issued opportunity number |
 | RFA_Title | LongName | required | |
 | Sponsor_Organization_ID | ID | required | → Organization. Referenced Organization has an OrganizationCapability with Capability = 'Sponsor' |
-| Mechanism_Value_ID | ID | optional | → AllowedValues with `Value_Group = 'FundingMechanism'`. The funding mechanism / activity code the opportunity uses |
+| Mechanism_Value_ID | ID | optional | → AllowedValues with `Value_Group = 'FundingMechanism'`. The funding mechanism / activity code the opportunity usually takes. It is the default for each proposal's own `Proposal.Mechanism_Value_ID`, since one opportunity can take proposals under several mechanisms |
 | Funding_Mechanism_Description | MediumName | optional | Free-text description for mechanisms not in the canonical taxonomy |
 | Assistance_Listing_Number | ShortCode | optional | Federal program identifier (formerly CFDA) |
 | Announcement_Date | Date | optional | |
@@ -839,7 +854,7 @@ A formal request for funding submitted to a sponsor.
 | Decision_Date | Date | derived | The date of the proposal's current outcome (Intent_to_Award, Awarded, Declined, Not_Reviewed, or Withdrawn): `Communication_Date` of the newest Communication on the Proposal whose `Sets_Status` set it; null while the decision is Unrequested, Pending, Changes_Requested, or No_Decision. Kept on the Proposal because most reports want this one date |
 | Risk_Level | Status | optional | See Status taxonomy |
 | Proposal_Type_Value_ID | ID | required | → AllowedValues with `Value_Group = 'ProposalType'`. Recommended values: New / Resubmission / Renewal / Continuation / Revision / Task_Order |
-| Mechanism_Value_ID | ID | optional | → AllowedValues with `Value_Group = 'FundingMechanism'`. The funding mechanism / activity code the proposal targets |
+| Mechanism_Value_ID | ID | optional | → AllowedValues with `Value_Group = 'FundingMechanism'`. The funding mechanism / activity code the proposal targets. Pre-filled at Proposal insert from the RFA's `Mechanism_Value_ID` when the RFA has one. May be changed afterward |
 | Activity_Type | Status | required | What kind of work this funds, using the major functions in 2 CFR 200 Appendix III. Constrained: Organized_Research / Instruction / Other_Sponsored_Activity. Organized_Research is what the HERD survey counts as sponsored research |
 
 #### SubmissionAttempt

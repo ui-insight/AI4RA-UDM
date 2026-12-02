@@ -1022,7 +1022,7 @@
     {
       "term": "Credential",
       "also": "Person credential",
-      "definition": "A fact about a person the institution needs on file: citizenship or visa status, sponsor-system login, completed training, clearance, background check, or a standing authority. For employees, HR facts such as citizenship stay in the HR system.",
+      "definition": "A fact about a person the institution needs on file that is issued or verified and can expire or be revoked: citizenship or visa status, completed training, clearance, background check, or a standing authority. For employees, HR facts such as citizenship stay in the HR system. A person's IDs in other systems are person identifiers.",
       "domain": "People & organizations",
       "udm": [
         "PersonnelCredential"
@@ -1353,7 +1353,7 @@
       "definition": "NIH's online system where applicants, recipients, and federal staff handle grant administration.",
       "domain": "Federal identifiers & rules",
       "udm": [
-        "PersonnelCredential.Credential_Type=eRA_Commons_ID"
+        "PersonnelIdentifier.Identifier_Type=eRA_Commons_ID"
       ],
       "source": "NIH Grants Policy Statement 2.2",
       "source_url": "https://grants.nih.gov/grants/policy/nihgps/HTML5/section_2/2.2_era_commons.htm"
@@ -2168,6 +2168,15 @@
       "source_url": "https://grants.nih.gov/grants/policy/nihgps/HTML5/section_1/1.2_definition_of_terms.htm"
     },
     {
+      "term": "NSF ID",
+      "also": "FastLane ID",
+      "definition": "The ID number NSF gives each person registered in Research.gov, NSF's system for proposals and awards. It replaced the FastLane ID.",
+      "domain": "Federal identifiers & rules",
+      "udm": [
+        "PersonnelIdentifier.Identifier_Type=NSF_ID"
+      ]
+    },
+    {
       "term": "NSF PAPPG",
       "also": "Proposal and Award Policies and Procedures Guide",
       "definition": "NSF's rulebook for proposals and awards. NSF plans to replace it, so check NSF for the current guide.",
@@ -2209,7 +2218,7 @@
       "definition": "A free, permanent ID number for an individual researcher that follows them across institutions.",
       "domain": "Systems & identifiers",
       "udm": [
-        "Personnel.ORCID"
+        "PersonnelIdentifier.Identifier_Type=ORCID"
       ],
       "source": "ORCID",
       "source_url": "https://info.orcid.org/what-is-orcid/"
@@ -2418,6 +2427,15 @@
       "domain": "People & organizations",
       "udm": [
         "Personnel"
+      ]
+    },
+    {
+      "term": "Person identifier",
+      "also": "",
+      "definition": "An ID a person carries in another system, such as an ORCID iD, eRA Commons ID, or NSF ID.",
+      "domain": "Systems & identifiers",
+      "udm": [
+        "PersonnelIdentifier"
       ]
     },
     {
