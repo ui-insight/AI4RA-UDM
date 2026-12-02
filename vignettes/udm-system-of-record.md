@@ -1,6 +1,6 @@
 # UDM Schema Specification
 
-**Version:** 5.2.0. See [CHANGELOG.md](CHANGELOG.md) for the full version history. The companion JSON serialization lives at the repository root as [udm_schema.json](../udm_schema.json); its `metadata.version` is the version of record.
+**Version:** 5.3.0. See [CHANGELOG.md](CHANGELOG.md) for the full version history. The companion JSON serialization lives at the repository root as [udm_schema.json](../udm_schema.json); its `metadata.version` is the version of record.
 
 ## Goal
 
@@ -701,7 +701,7 @@ A person's ID in another system: ORCID, eRA Commons ID, NSF ID, or a login at an
 |---|---|---|---|
 | PersonnelIdentifier_ID | ID | required | PK |
 | Personnel_ID | ID | required | → Personnel |
-| Identifier_Type | Status | required | Constrained: ORCID / eRA_Commons_ID / NSF_ID / Sponsor_Login_ID / Other. `NSF_ID` is the NSF ID from Research.gov, which replaced the FastLane ID |
+| Identifier_Type | Status | required | Constrained: ORCID / eRA_Commons_ID / NSF_ID / Sponsor_Login_ID / Other. `NSF_ID` is the ID NSF assigns to each user of its systems, such as Research.gov |
 | Identifier_Value | ShortCode | required | PII. The identifier value; an ORCID iD takes the form 0000-0000-0000-000X |
 | Issuing_Authority_Organization_ID | ID | optional | → Organization. The organization that issued or maintains this identifier. Required for `Sponsor_Login_ID` and `Other` |
 | Notes | LongText | optional | |

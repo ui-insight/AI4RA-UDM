@@ -2169,12 +2169,14 @@
     },
     {
       "term": "NSF ID",
-      "also": "FastLane ID",
-      "definition": "The ID number NSF gives each person registered in Research.gov, NSF's system for proposals and awards. It replaced the FastLane ID.",
+      "also": "",
+      "definition": "The ID NSF assigns to each person who uses its systems, such as Research.gov, to sign in and to confirm who they are. Each person should have only one.",
       "domain": "Federal identifiers & rules",
       "udm": [
         "PersonnelIdentifier.Identifier_Type=NSF_ID"
-      ]
+      ],
+      "source": "NSF PAPPG I.G.3",
+      "source_url": "https://www.nsf.gov/policies/pappg/24-1/ch-1-pre-submission"
     },
     {
       "term": "NSF PAPPG",
