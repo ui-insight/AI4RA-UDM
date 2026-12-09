@@ -1927,7 +1927,7 @@
                 "description": "Where the proposal stands in the institution's decision to pursue the opportunity. Draft until routed; In_Review while steps are pending; Returned when a step sent it back for revision, the institution reopened consideration of the opportunity, or a withdrawn proposal is being revised; Approved once every step except Final_Sign_off and Release_to_Submit has approved; Rejected when a step or the PI refused it, or the opportunity closed, at any point before it was sent. A changed package voids only the sign-off, a separate gate tracked in Submission_Status",
                 "synonyms": "Internal Routing Status, OSP Approval",
                 "derived": {
-                  "rule": "Draft when no Approval row exists for the Proposal; otherwise, over the rows of the highest Approval_Round: Rejected if any row is Rejected; Returned if any row is Returned_for_Revision; Approved if every row other than Final_Sign_off and Release_to_Submit is Approved or Bypassed; In_Review otherwise.",
+                  "rule": "Draft when no Approval row exists for the Proposal; otherwise, over the rows of the highest Approval_Round: Rejected if any row is Rejected; Returned if any row other than Final_Sign_off and Release_to_Submit is Returned_for_Revision; Approved if every row other than Final_Sign_off and Release_to_Submit is Approved or Bypassed; In_Review otherwise.",
                   "recompute_triggers": "On insert/update of any Approval row whose Related_Entity_Type is Proposal and Related_Entity_ID is the Proposal."
                 }
               },
@@ -8797,7 +8797,7 @@
                 "required": true,
                 "allowed_values": [
                   "Review",
-                  "Key_Person_Certification",
+                  "Personal_Certification",
                   "Final_Sign_off",
                   "Release_to_Submit",
                   "Discontinue"
@@ -8806,8 +8806,8 @@
                   "Review": {
                     "definition": "Part of the institution decides whether to support the record. Which part reviews, and what it looks at, is recorded on the row: Reviewing_Position_ID, or Approval_Role_Value_ID with Reviewing_Organization_ID, and an optional Review_Topic_Value_ID"
                   },
-                  "Key_Person_Certification": {
-                    "definition": "A key person on the record certifies statements about themselves and their own part in the work. Only that person can give it, and it is never bypassed. What they certify is set by the sponsor and the institution"
+                  "Personal_Certification": {
+                    "definition": "A person on the record's team certifies statements about themselves and their own part in the work, such as a PI's certification, a contributing faculty member's effort commitment, or a covered individual's disclosures. Only that person can give it, and it is never bypassed. What they certify, and which team roles certify, is set by the sponsor and the institution"
                   },
                   "Final_Sign_off": {
                     "definition": "The authorized organizational representative's approval of an assembled package, binding the institution. Records the package hash and is Voided when the package changes"
@@ -8920,7 +8920,7 @@
                   "table": "Personnel",
                   "column": "Personnel_ID"
                 },
-                "description": "The person whose decision this was, when someone else acted on the step: the position holder an alternate stood in for, or a key person whose certification staff recorded from a decision made outside the system. Null when the approver acted in their own name, as a delegate does",
+                "description": "The person whose decision this was, when someone else acted on the step: the position holder an alternate stood in for, or a team member whose certification staff recorded from a decision made outside the system. Null when the approver acted in their own name, as a delegate does",
                 "synonyms": "Signed For, Proxy For"
               },
               "Delegate_Personnel_ID": {
@@ -8976,17 +8976,17 @@
                     ]
                   },
                   "Returned_for_Revision": {
-                    "definition": "Sent back for changes; the step is rerun in the next round",
+                    "definition": "Sent back for changes; the step is rerun in the next round. A Final_Sign_off returned on its own sends back only the package, so internal approval stands",
                     "set_by": "The approver",
                     "next": []
                   },
                   "Voided": {
-                    "definition": "No longer valid because the thing approved changed: a sign-off whose package hash no longer matches, or a release that rode on it",
-                    "set_by": "Derived when the package changes",
+                    "definition": "No longer in effect, though the decision stood: a sign-off whose package hash no longer matches, a release that rode on it, or a release replaced by a later release on the same sign-off",
+                    "set_by": "Derived when the package changes or a later release is recorded",
                     "next": []
                   }
                 },
-                "description": "The step's state. Voided is distinct from Rejected and Returned: the decision stood, but what it approved changed"
+                "description": "The step's state. Voided is distinct from Rejected and Returned: the decision stood, but what it approved changed or was replaced"
               },
               "Signed_Package_Hash": {
                 "type": "Hash",
@@ -9003,7 +9003,7 @@
               "Certification_Statement_Text": {
                 "type": "LongText",
                 "required": false,
-                "conditional_required": "Required when Step_Type is Key_Person_Certification and Approval_Status is Approved",
+                "conditional_required": "Required when Step_Type is Personal_Certification and Approval_Status is Approved",
                 "description": "The statement the person accepted, in full, as shown. Recorded verbatim, because what they agreed to depends on what they saw. Optional on other steps that showed one, such as a Final_Sign_off",
                 "synonyms": "Attestation, Certification Language"
               },
@@ -9040,7 +9040,7 @@
                 "rule": "A Review names exactly one of Reviewing_Position_ID, or Approval_Role_Value_ID together with Reviewing_Organization_ID. On every other Step_Type, Reviewing_Position_ID, Approval_Role_Value_ID, Reviewing_Organization_ID, and Review_Topic_Value_ID are null."
               },
               {
-                "rule": "Key_Person_Certification: the person whose certification it is (On_Behalf_Of_Personnel_ID when set, otherwise Approver_Personnel_ID) holds an active TeamRole with Is_Key_Personnel true on the record, or on the Award or Subaward the record belongs to. The step is never Bypassed. Certification_Statement_Text is required when it is Approved. When On_Behalf_Of_Personnel_ID is set, a Document recording that person's decision is attached to the Approval."
+                "rule": "Personal_Certification: the person whose certification it is (On_Behalf_Of_Personnel_ID when set, otherwise Approver_Personnel_ID) holds an active TeamRole on the record, or on the Award or Subaward the record belongs to; it need not be a key-person role, and each institution decides which team roles certify. The step is never Bypassed. Certification_Statement_Text is required when it is Approved. When On_Behalf_Of_Personnel_ID is set, a Document recording that person's decision is attached to the Approval."
               },
               {
                 "rule": "On a Review, On_Behalf_Of_Personnel_ID is set only when an alternate acts: the person named holds the position the step goes to, and Approver_Personnel_ID holds an active OrganizationRole whose Alternate_For_Position_ID is that position."
@@ -9075,6 +9075,12 @@
               },
               {
                 "rule": "Voiding: a Final_Sign_off row whose Signed_Package_Hash no longer equals the hash of the record's current package becomes Voided, and any Release_to_Submit row that followed it in the same round becomes Voided with it. The same happens to the latest sign-off when an attempt on that package becomes Sent_Back."
+              },
+              {
+                "rule": "Returning a sign-off: a Final_Sign_off that is Returned_for_Revision sends back only the package. Internal_Approval_Status stays Approved, and the next round holds only a new Final_Sign_off. To send the proposal itself back, the return is recorded on a Review in the same round and block as the Final_Sign_off, such as one naming the authorized organizational representative's position, and the Final_Sign_off, with any Release_to_Submit after it, is also marked Returned_for_Revision so no row of the round stays Pending. Internal_Approval_Status becomes Returned and the earlier steps are rerun in the next round."
+              },
+              {
+                "rule": "Replacing a release: a new Release_to_Submit can be recorded after an Approved Release_to_Submit on the same Final_Sign_off, and the earlier one becomes Voided, with the reason in Notes. At most one Release_to_Submit per Final_Sign_off is Approved."
               },
               {
                 "rule": "Related_Entity_ID references an existing row in the table named by Related_Entity_Type (polymorphic attachment enforcement)."
@@ -9240,7 +9246,7 @@
             "name": "Approval chains",
             "description": "How a record is routed for approval, on any record type Approval attaches to.",
             "rules": [
-              "Each step names what is decided (Step_Type) and who decides it: on a Review, a Position or a role at an organization. A Key_Person_Certification is decided by the key person, and a Final_Sign_off by the authorized organizational representative. An institution's chain is a row template the application applies at routing time; the order of blocks is institutional configuration, not the standard's.",
+              "Each step names what is decided (Step_Type) and who decides it: on a Review, a Position or a role at an organization. A Personal_Certification is decided by the person certifying, and a Final_Sign_off by the authorized organizational representative. An institution's chain is a row template the application applies at routing time; the order of blocks is institutional configuration, not the standard's.",
               "A Review by each organization on the team is one row per organization, with Reviewing_Organization_ID naming it. A Review on one topic, such as cost share or export control, is one row per topic that applies.",
               "Rows sharing Approval_Step_Order form a block and run in parallel. A block waits on the previous one.",
               "A return does not reopen rows: the rerun steps are new rows in the next Approval_Round.",

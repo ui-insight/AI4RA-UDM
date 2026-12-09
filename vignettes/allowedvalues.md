@@ -159,7 +159,7 @@ The UDM controls the values of a column in one of two ways.
 | `Action.Priority` | `Low`, `Medium`, `High`, `Critical` |
 | `Action.Origin` | `Sponsor_Required`, `Internal`, `System_Generated`, `Manual` |
 | `Approval.Related_Entity_Type` | `Proposal`, `Modification`, `Subaward`, `PreAwardAuthorization`, `Closeout`, `Deliverable` |
-| `Approval.Step_Type` | `Review`, `Key_Person_Certification`, `Final_Sign_off`, `Release_to_Submit`, `Discontinue` |
+| `Approval.Step_Type` | `Review`, `Personal_Certification`, `Final_Sign_off`, `Release_to_Submit`, `Discontinue` |
 | `Approval.Approval_Status` | `Pending`, `Approved`, `Rejected`, `Bypassed`, `Returned_for_Revision`, `Voided` |
 | `CommunicationResponse.Response_Status` | `Pending`, `Responded`, `Declined_To_Respond`, `Timed_Out`, `Withdrawn` |
 
