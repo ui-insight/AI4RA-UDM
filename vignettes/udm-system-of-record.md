@@ -480,8 +480,13 @@ The following rules require enforcement beyond what a single column declaration 
 | PreAwardAuthorization | `Authorization_Date` and `Authorizing_Personnel_ID` are required when `Authorization_Status` is Approved, Converted_To_Award, or Expired_Unused, and kept if an approved authorization is later Revoked |
 | PreAwardAuthorization | While `Authorization_Status` is Requested or Approved, the Proposal referenced by `Proposal_ID` has `Decision_Status` Pending, Changes_Requested, Intent_to_Award, or Awarded, and an Awarded proposal's Award is not yet accepted |
 | PreAwardAuthorization | When `Authorization_Status` is Converted_To_Award, the Proposal referenced by `Proposal_ID` has `Decision_Status` Awarded |
-| Approval | `Approver_Personnel_ID` and `Action_Date` are required when `Approval_Status` is Approved, Rejected, Bypassed, or Returned_for_Revision |
-| Approval | `Review_Topic_Value_ID` is required when `Step_Type` resolves to Supplementary_Review; `Signed_Package_Hash` when it resolves to Final_Sign_off and the step is Approved; `Delegate_Personnel_ID` when it resolves to Release_to_Submit and the step is Approved |
+| Approval | `Approver_Personnel_ID` and `Action_At` are required when `Approval_Status` is Approved, Rejected, Bypassed, or Returned_for_Revision |
+| Approval | A Review names exactly one of `Reviewing_Position_ID`, or `Approval_Role_Value_ID` together with `Reviewing_Organization_ID`. On every other `Step_Type`, those columns and `Review_Topic_Value_ID` are null |
+| Approval | Key_Person_Certification: the person whose certification it is (`On_Behalf_Of_Personnel_ID` when set, otherwise `Approver_Personnel_ID`) holds an active TeamRole with `Is_Key_Personnel` true on the record, or on the Award or Subaward the record belongs to. It is never Bypassed, `Certification_Statement_Text` is required when it is Approved, and a Document recording the person's decision is attached when `On_Behalf_Of_Personnel_ID` is set |
+| Approval | On a Review, `On_Behalf_Of_Personnel_ID` is set only when an alternate acts: the person named holds the position the step goes to, and `Approver_Personnel_ID` holds an active OrganizationRole whose `Alternate_For_Position_ID` is that position |
+| Approval | `Approval_Status` is Bypassed only when `Step_Type` is Review, and `Notes` is required when it is Bypassed |
+| Approval | A Discontinue is recorded only with `Approval_Status` Rejected, and `Notes` is required. It may be recorded at any time, including while the record is Draft or after approval, and the blocks rule does not hold it |
+| Approval | `Signed_Package_Hash` is required when `Step_Type` is Final_Sign_off and the step is Approved; `Delegate_Personnel_ID` when it is Release_to_Submit and the step is Approved |
 | Approval | Blocks: within one (`Related_Entity_Type`, `Related_Entity_ID`, `Approval_Round`), no row leaves Pending while a row with a lower `Approval_Step_Order` is Pending |
 | Approval | Rounds: a step that is Returned_for_Revision is not reopened; the rerun steps are new rows with `Approval_Round` one higher, consecutive from 1 within the record |
 | Approval | Voiding: a Final_Sign_off whose `Signed_Package_Hash` no longer equals the record's current package hash becomes Voided, and any Release_to_Submit that followed it in the same round becomes Voided with it. The same happens to the latest sign-off when an attempt on that package becomes Sent_Back |
@@ -1175,6 +1180,7 @@ Per-stage effort detail for a TeamRole. The Lifecycle_Stage column distinguishes
 | Certifier_Personnel_ID | ID | conditional | → Personnel. Required when Lifecycle_Stage = 'Certified' |
 | Certification_Date | Date | conditional | Required when Lifecycle_Stage = 'Certified' |
 | Certification_Statement_Text | LongText | conditional | The legal attestation text the certifier accepted. Required when Lifecycle_Stage = 'Certified'. Recorded verbatim because the legal force of effort certification depends on what the certifier saw and accepted |
+| Certification_Statement_Version | ShortCode | optional | The institution's version of the statement template the text came from, so certifications under older wording can be found without comparing texts |
 | Certification_Signature_Reference | URL | optional | Reference to a stored signature artifact (signed PDF, e-signature service record, IDP claim). Optional but expected when audit traceability of the signature event matters |
 
 ---
@@ -1501,7 +1507,7 @@ Institution-specific controlled vocabularies. The `Value_Group` column names a f
 | Parent_AllowedValue_ID | ID | optional | → AllowedValues. Self-referencing. Set when the vocabulary is two-level: this row is a member of the value set that its parent row defines. CommunicationResponseValue rows carry the CommunicationResponseType row they answer as parent |
 | Canonical_Value_Code | ShortCode | optional | The canonical code (across institutions) that this local code maps to. Null when the local code has no canonical equivalent. Used by cross-institution queries to normalize values |
 
-**Canonical Value_Group names:** ContactType, OrganizationCapability, TeamRole, OrganizationRole, ProtocolRole, FundType, TransactionType, ModificationEventType, ActionType, DocumentType, FinanceCodePurpose, COIRelationshipType, CostShareCommitmentType, RestrictionType, DeadlineType, ProposalType, FundingMechanism, ComplianceReviewPathway, ComplianceClassificationLevel, CommunicationResponseType, CommunicationResponseValue, SubmissionChannel, TeamType, ApprovalStepType, ReviewTopic.
+**Canonical Value_Group names:** ContactType, OrganizationCapability, TeamRole, OrganizationRole, ProtocolRole, FundType, TransactionType, ModificationEventType, ActionType, DocumentType, FinanceCodePurpose, COIRelationshipType, CostShareCommitmentType, RestrictionType, DeadlineType, ProposalType, FundingMechanism, ComplianceReviewPathway, ComplianceClassificationLevel, CommunicationResponseType, CommunicationResponseValue, SubmissionChannel, TeamType, ReviewTopic.
 
 #### BudgetCategory
 
@@ -1569,26 +1575,37 @@ Inbound or outbound correspondence between the institution and an external party
 
 #### Approval
 
-One step in an approval chain on a record: who was asked to decide what, in which block and round, and what they decided. Each step names what is decided (its step type), never only the office. Steps sharing an order number form a block and run in parallel; a block waits on the previous one. A return reruns the affected steps as new rows in the next round. A sign-off records the hash of the package it approved and is Voided when that package changes. Attaches to Proposal, Modification, Subaward, PreAwardAuthorization, Closeout, and Deliverable; replaces the former ProposalApproval.
+One step in an approval chain on a record: who was asked to decide what, in which block and round, and what they decided. Each step names what is decided (its step type), never only the office. Steps sharing an order number form a block and run in parallel; a block waits on the previous one. A return reruns the affected steps as new rows in the next round. A sign-off records the hash of the package it approved and is Voided when that package changes. Attaches to Proposal, Modification, Subaward, PreAwardAuthorization, Closeout, and Deliverable.
 
 | Column | Type | Required | Notes |
 |---|---|---|---|
 | Approval_ID | ID | required | PK |
 | Related_Entity_Type | Status | required | Constrained: Proposal / Modification / Subaward / PreAwardAuthorization / Closeout / Deliverable |
 | Related_Entity_ID | ID | required | The row in the table named by Related_Entity_Type |
-| Step_Type_Value_ID | ID | required | → AllowedValues with `Value_Group = 'ApprovalStepType'`. Recommended values: Budget_Review / Compliance_Review / Supplementary_Review / PI_Certification / Co_PI_Certification / Department_Review / College_Review / Pre_Award_Review / Final_Sign_off / Release_to_Submit / Post_Award_Review / Other. What is decided at this step |
-| Approval_Role | Status | required | Constrained: PI / Co_Investigator / Department_Chair / College_Dean / Center_Director / OSP_Pre_Award / Compliance_Office / VPR / Authorized_Organizational_Representative / Other. Who decides it |
-| Reviewing_Organization_ID | ID | optional | → Organization. The unit performing the step; one Department_Review per department on the team, one College_Review per college |
-| Review_Topic_Value_ID | ID | conditional | → AllowedValues with `Value_Group = 'ReviewTopic'`. Required when Step_Type resolves to Supplementary_Review: one step per topic that applies |
+| Step_Type | Status | required | Constrained: Review / Key_Person_Certification / Final_Sign_off / Release_to_Submit / Discontinue. What is decided at this step. A fixed list, because each value carries its own rules; the variety between institutions is in who reviews and on what topic |
+| Reviewing_Position_ID | ID | optional | → Position. For a Review that goes to a seat: the position whose holder decides, such as the dean of Engineering |
+| Approval_Role_Value_ID | ID | optional | → AllowedValues with `Value_Group = 'OrganizationRole'`. For a Review that goes to a role: the role a person must hold at `Reviewing_Organization_ID` to act, such as Head or Sponsored_Programs_Administrator |
+| Reviewing_Organization_ID | ID | optional | → Organization. For a Review that goes to a role: the part of the institution reviewing. A proposal with a team across organizations carries one Review per organization |
+| Review_Topic_Value_ID | ID | optional | → AllowedValues with `Value_Group = 'ReviewTopic'`. Recommended values: Budget / Export_Control / Cost_Share / Indirect_Rate_Waiver / Conflict_Of_Interest / Human_Subjects / Animal_Use / Biosafety / Data_Management / Subrecipient / Other. What a Review looks at, when it looks at one topic: one step per topic that applies |
 | Approval_Step_Order | Count | required | Position in the chain. Rows sharing an order number form a block and run in parallel |
 | Approval_Round | Count | required | 1 for the first routing; a return reruns the affected steps as new rows in the next round |
-| Assigned_Personnel_ID | ID | optional | → Personnel. The person expected to act; a queue label, not a gate |
-| Approver_Personnel_ID | ID | conditional | → Personnel. Who acted. Required when Approval_Status is Approved, Rejected, Bypassed, or Returned_for_Revision |
+| Assigned_Personnel_ID | ID | optional | → Personnel. The person expected to act; a queue label, not a gate. Anyone holding the step's position, or its role at the reviewing organization, may act, and an alternate may act on behalf of the position's holder |
+| Assigned_At | Timestamp | optional | When the step was placed with `Assigned_Personnel_ID`, or most recently reassigned |
+| Approver_Personnel_ID | ID | conditional | → Personnel. Who acted. Required when Approval_Status is Approved, Rejected, Bypassed, or Returned_for_Revision. For a Bypassed step, the person who bypassed it |
+| On_Behalf_Of_Personnel_ID | ID | optional | → Personnel. The person whose decision this was, when someone else acted on the step: the position holder an alternate stood in for, or a key person whose certification staff recorded from a decision made outside the system. Null when the approver acted in their own name, as a delegate does |
 | Delegate_Personnel_ID | ID | conditional | → Personnel. For Release_to_Submit: the person the signed package was released to. Required when that step is Approved |
-| Approval_Status | Status | required | Constrained: Pending / Approved / Rejected / Bypassed / Returned_for_Revision / Voided |
+| Approval_Status | Status | required | Constrained: Pending / Approved / Rejected / Bypassed / Returned_for_Revision / Voided. Bypassed is for Reviews only: skipped without the reviewer's decision by a person the institution authorizes to bypass reviews |
 | Signed_Package_Hash | Hash | conditional | SHA-256 of the package a Final_Sign_off approved. Required when that step is Approved; the step is Voided when the current package hash no longer matches |
-| Action_Date | Date | conditional | Required when Approval_Status is not Pending |
-| Notes | LongText | optional | Conditions, or the reason for a return or rejection |
+| Action_At | Timestamp | conditional | When the step was acted on. Required when Approval_Status is not Pending |
+| Certification_Statement_Text | LongText | conditional | The statement the person accepted, in full, as shown. Required when `Step_Type` is Key_Person_Certification and the step is Approved; optional on other steps that showed one, such as a Final_Sign_off |
+| Certification_Statement_Version | ShortCode | optional | The institution's version of the statement template the text came from |
+| Notes | LongText | optional | Conditions, or the reason for a return or rejection. Required for a Bypassed step and for a Discontinue |
+
+**Step types.** A Review is part of the institution deciding whether to support the record. A Key_Person_Certification is a key person certifying statements about themselves and their own part in the work; only that person can give it. A Final_Sign_off is the authorized organizational representative's approval of an assembled package. A Release_to_Submit hands the signed package to a named person to send. A Discontinue stops the record from going forward outside the normal chain, when the PI decides not to submit, the deadline passes, or the request is no longer needed.
+
+**Acting for someone else.** A delegate acts in their own name. An alternate acts on behalf of the position's holder, and the step names both people. A Review the reviewer decided outside the system is Approved on their behalf, with evidence attached; a Bypassed Review went ahead without the reviewer's decision.
+
+**When a step opened** is worked out, not stored: for the first block of a round, when the round was routed; for a later block, the latest `Action_At` in the blocks before it. Turnaround time runs from then to `Action_At`.
 
 #### CommunicationResponse
 
@@ -1683,12 +1700,13 @@ Work items attached to entities: checklist items, service requests, modification
 
 ### Encoding an approval chain on Approval
 
-`Approval` is a configurable chain, not a fixed one. An institution whose routing is: central office finalizes (Budget_Review and Compliance_Review in parallel), then signatures (PI_Certification, one Department_Review per department, one College_Review per college, in parallel), then Pre_Award_Review, then Final_Sign_off by the AOR, encodes it as:
+`Approval` is a configurable chain, not a fixed one. An institution whose routing is: central office finalizes (a budget Review and a compliance Review in parallel), then signatures (the PI's Key_Person_Certification, one Review per department, one per college, in parallel), then the sponsored programs office's Review, then Final_Sign_off by the AOR, encodes it as:
 
-- Rows per Proposal created at routing time, with `Approval_Step_Order` 1 for the central block, 2 for the signature block, 3 for Pre_Award_Review, 4 for Final_Sign_off. Rows sharing an order run in parallel; a block waits on the previous one.
-- `Step_Type_Value_ID` names what is decided; `Approval_Role` names who; `Reviewing_Organization_ID` names the department or college for the per-unit steps.
-- Auto-assignment is application logic: the application resolves each role and unit to a person via OrganizationRole (who chairs the department, who is the dean) and sets `Assigned_Personnel_ID`. Whoever holds the role may act; `Approver_Personnel_ID` records who did.
+- Rows per Proposal created at routing time, with `Approval_Step_Order` 1 for the central block, 2 for the signature block, 3 for the sponsored programs office's Review, 4 for Final_Sign_off. Rows sharing an order run in parallel; a block waits on the previous one.
+- `Step_Type` names what is decided. A Review names who decides it, either a Position (`Reviewing_Position_ID`, such as the dean of Engineering) or a role at an organization (`Approval_Role_Value_ID` Head with `Reviewing_Organization_ID` the department). `Review_Topic_Value_ID` names the topic of the central Reviews, such as Budget or Cost_Share.
+- Auto-assignment is application logic: the application resolves each position or role to a person through OrganizationRole and sets `Assigned_Personnel_ID` and `Assigned_At`. Whoever holds the position or role may act, an alternate may act on behalf of its holder, and `Approver_Personnel_ID` records who did.
 - A return reruns the affected steps as new rows in `Approval_Round` 2; nothing is overwritten.
+- If the PI decides not to submit, or the deadline passes first, a Discontinue row is recorded as Rejected with the reason in `Notes`, whatever block the chain is in.
 - Final_Sign_off records `Signed_Package_Hash`. If the package changes afterward, that row and any Release_to_Submit that followed it become Voided, and a new sign-off is needed. Transmitting the package is a SubmissionAttempt. Approval to pursue the opportunity and sign-off to submit are separate gates: a voided sign-off returns `Submission_Status` to Unsubmitted and leaves `Internal_Approval_Status` at Approved.
 - "This step is always third" is data, not schema: the chain is a row template the application applies. Which block comes first is institutional configuration; the standard does not prescribe it.
 

@@ -17,7 +17,6 @@ The UDM controls the values of a column in one of two ways.
 | ActionType | `Action.Action_Type_Value_ID` | `Checklist_Item`, `Service_Request`, `Modification_Approval`, `Compliance_Renewal`, `Training_Required`, `Training_Completion`, `Subrecipient_Risk_Review`, `Monitoring_Exception`, `Cost_Transfer_Approval`, `JIT_Request`, `Other` |
 | AdverseEventDetermination | `ProtocolAdverseEvent.Determination_Value_ID` | `No_Action_Required`, `Continuing_Review_Required`, `Modification_Required`, `Protocol_Suspension`, `Protocol_Termination`, `Reporting_Only` |
 | AdverseEventType | `ProtocolAdverseEvent.Event_Type_Value_ID` | None. Institutions define their own |
-| ApprovalStepType | `Approval.Step_Type_Value_ID` | `Budget_Review`, `Compliance_Review`, `Supplementary_Review`, `PI_Certification`, `Co_PI_Certification`, `Department_Review`, `College_Review`, `Pre_Award_Review`, `Final_Sign_off`, `Release_to_Submit`, `Post_Award_Review`, `Other` |
 | COIRelationshipType | `ConflictOfInterest.Relationship_Type_Value_ID` | `Financial`, `Consulting`, `Employment`, `Equity`, `Royalty`, `Board_Membership` |
 | CommunicationResponseType | `CommunicationResponse.Response_Type_Value_ID` | `DMR_FCR`, `RPPR_Signoff`, `COI_Annual`, `IRB_Concurrence`, `JIT_Component`, `Effort_Certification` |
 | CommunicationResponseValue | `CommunicationResponse.Response_Value_Value_ID` | None. Institutions define their own |
@@ -33,7 +32,7 @@ The UDM controls the values of a column in one of two ways.
 | HumanSubjectsInterventionType | `HumanSubjectsIntervention.Intervention_Type_Value_ID` | `Survey`, `Interview`, `Observation`, `Drug`, `Device`, `Behavioral`, `Surgical`, `Biospecimen`, `Other` |
 | ModificationEventType | `Modification.Event_Type_Value_ID` | `Incremental_Funding`, `No_Cost_Extension`, `Budget_Revision`, `PI_Change`, `Scope_Change`, `Carryover`, `Rebudget`, `Sponsor_Transfer`, `Supplement`, `Cost_Transfer_Authorization`, `Advance_Funding`, `Partial_Suspension`, `Partial_Termination` |
 | OrganizationCapability | `OrganizationCapability.Capability_Value_ID` | `Sponsor`, `Prime_Sponsor`, `Subrecipient`, `Vendor`, `Committee`, `Program_Office`, `Pass_Through_Entity` |
-| OrganizationRole | `OrganizationRole.Role_Value_ID`, `Position.Role_Value_ID` | `Head`, `Delegate`, `Member`, `Ex_Officio`, `Alternate`, `Observer`, `Program_Officer`, `Grants_Management_Specialist`, `Contract_Officer`, `Scientific_Review_Officer`, `Authorized_Official`, `Signing_Official`, `Technical_Contact`, `Financial_Contact`, `Compliance_Contact`, `Subrecipient_PI_Contact`, `Subrecipient_Project_Lead`, `Sponsored_Programs_Administrator`, `Award_Administrator`, `Administrative_Contact` |
+| OrganizationRole | `OrganizationRole.Role_Value_ID`, `Position.Role_Value_ID`, `Approval.Approval_Role_Value_ID` | `Head`, `Delegate`, `Member`, `Ex_Officio`, `Alternate`, `Observer`, `Program_Officer`, `Grants_Management_Specialist`, `Contract_Officer`, `Scientific_Review_Officer`, `Authorized_Official`, `Signing_Official`, `Technical_Contact`, `Financial_Contact`, `Compliance_Contact`, `Subrecipient_PI_Contact`, `Subrecipient_Project_Lead`, `Sponsored_Programs_Administrator`, `Award_Administrator`, `Administrative_Contact` |
 | ProposalType | `Proposal.Proposal_Type_Value_ID` | `New`, `Resubmission`, `Renewal`, `Continuation`, `Revision`, `Task_Order` |
 | ProtocolClassificationLevel | `Protocol.Classification_Level_Value_ID` | None. Institutions define their own |
 | ProtocolPersonnelRole | `ProtocolPersonnel.Role_Value_ID` | `Primary_Investigator`, `Co_Investigator`, `Study_Coordinator`, `Research_Staff`, `Consenting_Personnel`, `Lab_Manager`, `Veterinary_Staff`, `Biosafety_Officer`, `Other` |
@@ -41,7 +40,7 @@ The UDM controls the values of a column in one of two ways.
 | ProtocolReviewStepName | `ProtocolReviewStep.Step_Name_Value_ID` | None. Institutions define their own |
 | ProtocolRole | `ProtocolRole.Role_Value_ID` | `Primary_Investigator`, `Co_Investigator`, `Study_Coordinator`, `Research_Staff`, `Consenting_Personnel`, `Lab_Manager`, `Veterinary_Staff`, `Biosafety_Officer`, `Radiation_Worker`, `TCP_Cleared_Personnel`, `Other` |
 | RestrictionType | `Restriction.Restriction_Type_Value_ID` | `CUI`, `CMMC_Level_1`, `CMMC_Level_2`, `CMMC_Level_3`, `EAR`, `ITAR`, `Publication_Hold`, `Foreign_Personnel_Limit`, `Site_Restriction` |
-| ReviewTopic | `Approval.Review_Topic_Value_ID` | `Export_Control`, `Cost_Share`, `Indirect_Rate_Waiver`, `Conflict_Of_Interest`, `Human_Subjects`, `Animal_Use`, `Biosafety`, `Data_Management`, `Subrecipient`, `Other` |
+| ReviewTopic | `Approval.Review_Topic_Value_ID` | `Budget`, `Export_Control`, `Cost_Share`, `Indirect_Rate_Waiver`, `Conflict_Of_Interest`, `Human_Subjects`, `Animal_Use`, `Biosafety`, `Data_Management`, `Subrecipient`, `Other` |
 | SubmissionChannel | `SubmissionAttempt.Channel_Value_ID` | `Federal_Portal`, `Sponsor_Portal`, `Email`, `Paper`, `Other` |
 | TeamRole | `TeamRole.Role_Value_ID` | `PI`, `Co_PI`, `Co_I`, `Multi_PI`, `Coordinator`, `Cohort_Participant`, `Coach`, `Mentor`, `Trainee`, `Team_Lead` |
 | TeamType | `Team.Team_Type_Value_ID` | `Overall`, `Administrative_Core`, `Core`, `Project`, `Other` |
@@ -160,7 +159,7 @@ The UDM controls the values of a column in one of two ways.
 | `Action.Priority` | `Low`, `Medium`, `High`, `Critical` |
 | `Action.Origin` | `Sponsor_Required`, `Internal`, `System_Generated`, `Manual` |
 | `Approval.Related_Entity_Type` | `Proposal`, `Modification`, `Subaward`, `PreAwardAuthorization`, `Closeout`, `Deliverable` |
-| `Approval.Approval_Role` | `PI`, `Co_Investigator`, `Department_Chair`, `College_Dean`, `Center_Director`, `OSP_Pre_Award`, `Compliance_Office`, `VPR`, `Authorized_Organizational_Representative`, `Other` |
+| `Approval.Step_Type` | `Review`, `Key_Person_Certification`, `Final_Sign_off`, `Release_to_Submit`, `Discontinue` |
 | `Approval.Approval_Status` | `Pending`, `Approved`, `Rejected`, `Bypassed`, `Returned_for_Revision`, `Voided` |
 | `CommunicationResponse.Response_Status` | `Pending`, `Responded`, `Declined_To_Respond`, `Timed_Out`, `Withdrawn` |
 

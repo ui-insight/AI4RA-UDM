@@ -73,6 +73,15 @@
       ]
     },
     {
+      "term": "Acting on behalf of",
+      "also": "Signing for, proxy signature, signed by designee",
+      "definition": "When one person acts on an approval step in another's place: as their alternate, or by recording a decision that person made outside the system, with evidence attached. The step names both people.",
+      "domain": "Proposal",
+      "udm": [
+        "Approval.On_Behalf_Of_Personnel_ID"
+      ]
+    },
+    {
       "term": "Action date",
       "also": "",
       "definition": "The date the sponsor signed a modification or a binding agreement was reached. On a subaward, the institution is the one signing. This follows the federal spending data standards.",
@@ -324,6 +333,15 @@
       ]
     },
     {
+      "term": "Assigned",
+      "also": "Routed to, in queue",
+      "definition": "When an approval step was placed with the person expected to act on it, or most recently reassigned.",
+      "domain": "Proposal",
+      "udm": [
+        "Approval.Assigned_At"
+      ]
+    },
+    {
       "term": "Assistance Listing Number",
       "also": "ALN, CFDA number",
       "definition": "The number that identifies a federal funding program.",
@@ -352,8 +370,7 @@
       "udm": [
         "PersonnelCredential.Credential_Type=Authorized_Organizational_Representative",
         "OrganizationRole.Role_Value_ID=Authorized_Official",
-        "OrganizationRole.Role_Value_ID=Signing_Official",
-        "Approval.Approval_Role=Authorized_Organizational_Representative"
+        "OrganizationRole.Role_Value_ID=Signing_Official"
       ],
       "source": "NIH Grants Policy Statement 2.1.2",
       "source_url": "https://grants.nih.gov/grants/policy/nihgps/HTML5/section_2/2.1.2_recipient_staff.htm"
@@ -580,6 +597,15 @@
       "udm": []
     },
     {
+      "term": "Bypassed",
+      "also": "Skipped, overridden, administrative override",
+      "definition": "An approval status: a review was skipped without the reviewer's decision, by someone the institution authorizes to do so, with the reason recorded. Only reviews can be bypassed. If the reviewer decided outside the system, the step is approved on their behalf instead.",
+      "domain": "Proposal",
+      "udm": [
+        "Approval.Approval_Status=Bypassed"
+      ]
+    },
+    {
       "term": "CAGE code",
       "also": "Commercial and Government Entity code",
       "definition": "An ID used for organizations doing business with the U.S. government.",
@@ -641,6 +667,18 @@
       ],
       "source": "2 CFR 200.430",
       "source_url": "https://www.ecfr.gov/current/title-2/section-200.430"
+    },
+    {
+      "term": "Certification statement",
+      "also": "Attestation, certification language, PI assurance",
+      "definition": "The words a person agrees to when they certify or sign off, kept exactly as shown, because what they agreed to depends on what they saw. Sponsors and the institution set the language, and it changes over time.",
+      "domain": "Proposal",
+      "udm": [
+        "Approval.Certification_Statement_Text",
+        "Approval.Certification_Statement_Version",
+        "Effort.Certification_Statement_Text",
+        "Effort.Certification_Statement_Version"
+      ]
     },
     {
       "term": "Certified",
@@ -1238,6 +1276,15 @@
       "domain": "Compliance & research security",
       "udm": [
         "ComplianceRequirement.Requirement_Status=Disapproved"
+      ]
+    },
+    {
+      "term": "Discontinue",
+      "also": "Decision not to pursue, decided not to submit, abandoned, dropped",
+      "definition": "An approval step that stops a record from going forward, outside the normal chain: the PI decides not to submit, the deadline passes, or the request is no longer needed. It records who decided, when, and why.",
+      "domain": "Proposal",
+      "udm": [
+        "Approval.Step_Type=Discontinue"
       ]
     },
     {
@@ -1907,6 +1954,15 @@
       "source_url": "https://grants.nih.gov/grants/policy/nihgps/HTML5/section_2/2.5.1_just-in-time_procedures.htm"
     },
     {
+      "term": "Key person certification",
+      "also": "Investigator certification, PI certification",
+      "definition": "An approval step where a key person on the record certifies statements about themselves and their own part in the work. Only that person can give it. What they certify is set by the sponsor and the institution.",
+      "domain": "Proposal",
+      "udm": [
+        "Approval.Step_Type=Key_Person_Certification"
+      ]
+    },
+    {
       "term": "Key personnel",
       "also": "Senior/key personnel",
       "definition": "People who contribute in a substantive way to the scientific development or execution of a project, following NSF's definition. Changing those identified in the award generally needs sponsor approval under 2 CFR 200.308.",
@@ -2223,6 +2279,15 @@
       "domain": "Records & workflow",
       "udm": [
         "Action.Action_Status=Open"
+      ]
+    },
+    {
+      "term": "Opened",
+      "also": "Available to act, ready for review",
+      "definition": "When an approval step could first be acted on: once every step in the earlier blocks of its round has finished. Before that, it waits.",
+      "domain": "Proposal",
+      "udm": [
+        "Approval.Action_At"
       ]
     },
     {
@@ -2894,7 +2959,7 @@
     {
       "term": "Rejected (internal approval)",
       "also": "",
-      "definition": "An internal approval status: the proposal was refused inside the institution, by an approval step or by the PI deciding not to submit, or the opportunity closed before it was sent. It goes no further.",
+      "definition": "An internal approval status: the proposal was refused inside the institution by an approval step, or stopped by a Discontinue step recorded when the PI decides not to submit or the opportunity closes before it is sent. It goes no further.",
       "domain": "Proposal",
       "udm": [
         "Proposal.Internal_Approval_Status=Rejected"
@@ -3054,6 +3119,19 @@
       ]
     },
     {
+      "term": "Review",
+      "also": "Approval, routing review, department review, dean's review, OSP review",
+      "definition": "An approval step where part of the institution decides whether to support a proposal or other record. Who reviews, and what they look at, varies by institution.",
+      "domain": "Proposal",
+      "udm": [
+        "Approval.Step_Type=Review",
+        "Approval.Reviewing_Position_ID",
+        "Approval.Approval_Role_Value_ID",
+        "Approval.Reviewing_Organization_ID",
+        "Approval.Review_Topic_Value_ID"
+      ]
+    },
+    {
       "term": "Review pathway",
       "also": "Review type, review level",
       "definition": "The kind of review an approval gets, such as exempt, expedited, or full board for human research.",
@@ -3162,7 +3240,7 @@
       "definition": "The gate that decides whether a specific package may be sent. It is tracked in sponsor submission.",
       "domain": "Proposal",
       "udm": [
-        "Approval.Step_Type_Value_ID=Final_Sign_off",
+        "Approval.Step_Type=Final_Sign_off",
         "Proposal.Submission_Status=Signed_Off"
       ]
     },
@@ -3296,8 +3374,7 @@
       "definition": "The institutional unit that handles the lifecycle of sponsored projects, from proposal review through closeout.",
       "domain": "People & organizations",
       "udm": [
-        "OrganizationRole.Role_Value_ID=Sponsored_Programs_Administrator",
-        "Approval.Approval_Role=OSP_Pre_Award"
+        "OrganizationRole.Role_Value_ID=Sponsored_Programs_Administrator"
       ]
     },
     {
@@ -3733,7 +3810,7 @@
     {
       "term": "Turnaround time",
       "also": "Cycle time, processing time",
-      "definition": "How long a step takes, in calendar days from when it started to when it finished, such as routing a proposal, setting up an award, or executing a subaward. Calendar days match how federal rules state their time limits.",
+      "definition": "How long a step takes, in calendar days from when it started to when it finished, such as routing a proposal, setting up an award, or executing a subaward. Calendar days match how federal rules state their time limits. For an approval step, it runs from when the step opened to when it was acted on.",
       "domain": "Research metrics & reporting",
       "udm": [],
       "source": "2 CFR 200.308",
