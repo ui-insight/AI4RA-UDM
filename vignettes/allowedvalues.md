@@ -56,7 +56,7 @@ The UDM controls the values of a column in one of two ways.
 | `PersonnelCredential.Credential_Type` | `Citizenship`, `Visa_Status`, `Permanent_Resident_Status`, `CITI_Training`, `IRB_Training`, `IACUC_Training`, `Biosafety_Training`, `Export_Control_Training`, `Security_Clearance`, `Background_Check`, `Authorized_Organizational_Representative`, `Signatory_Delegate`, `Empowered_Official`, `Other` |
 | `PersonnelCredential.Credential_Status` | `Active`, `Expired`, `Revoked`, `Pending_Verification` |
 | `PersonnelIdentifier.Identifier_Type` | `ORCID`, `eRA_Commons_ID`, `NSF_ID`, `Sponsor_Login_ID`, `Other` |
-| `Organization.Organization_Type` | `Department`, `College`, `School`, `Institute`, `Center`, `External` |
+| `Organization.Organization_Type` | `Department`, `College`, `School`, `Institute`, `Center`, `Committee`, `External` |
 | `Organization.Sponsor_Type` | `Federal`, `State`, `Local`, `Nonprofit`, `Industry`, `Higher_Ed`, `Foreign_Government`, `Tribal`, `Internal`, `Other` |
 | `OrganizationCapability.Capability_Status` | `Active`, `Suspended`, `Terminated`, `Probationary` |
 | `OrganizationCapability.Risk_Level` | `Low`, `Medium`, `High` |

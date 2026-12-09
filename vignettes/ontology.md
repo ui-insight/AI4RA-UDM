@@ -286,7 +286,7 @@ A person's IDs in other systems: ORCID, eRA Commons ID, NSF ID, and logins at ot
 
 ### Organization
 
-Institutional entities that participate in research funding flows: sponsors, academic units, subrecipients, vendors, committees. `Organization_Type` carries structural classification (Department / College / School / Institute / Center / External). Functional roles (Sponsor, Subrecipient, Vendor, Committee, etc.) are recorded as separate `OrganizationCapability` rows so a single Organization can play multiple roles.
+Institutional entities that participate in research funding flows: sponsors, academic units, subrecipients, vendors, committees. `Organization_Type` carries structural classification (Department / College / School / Institute / Center / Committee / External). Functional roles (Sponsor, Subrecipient, Vendor, Committee, etc.) are recorded as separate `OrganizationCapability` rows so a single Organization can play multiple roles.
 
 Organizations form hierarchies via `Parent_Organization_ID`. `Is_Academic` is set on each organization by what it is; `Is_Medical_School` is set by where it sits.
 

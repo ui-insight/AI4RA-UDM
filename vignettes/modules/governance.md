@@ -57,7 +57,7 @@ Per-member attendance for a Meeting, with arrival and departure for quorum verif
 ## Cross-row constraints
 
 - **Committee**: Organization_ID is unique: one Committee row per Organization.
-- **Committee**: The referenced Organization has an OrganizationCapability row whose Capability_Value_ID resolves to Committee.
+- **Committee**: The referenced Organization has Organization_Type Committee and an OrganizationCapability row whose Capability_Value_ID resolves to Committee.
 - **MeetingAttendance**: One attendance row per member per meeting: (Meeting_ID, OrganizationRole_ID) is unique.
 - **MeetingAttendance**: The OrganizationRole's Organization_ID is the Organization of the Meeting's Committee.
 - **Meeting**: Quorum_Met is required when Meeting_Status is 'Convened' or 'Adjourned'.

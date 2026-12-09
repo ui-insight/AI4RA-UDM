@@ -26,6 +26,7 @@ While the UDM is in active development and has no production adopters, breaking 
 - **Bypassed and Discontinue (breaking).** Only a Review can be Bypassed, by a person the institution authorizes, with the reason required in `Notes`. A Discontinue stops the record outside the normal chain; it is recorded as Rejected at any time, with the reason required.
 - **Approval timing (breaking).** `Approval.Action_Date` becomes `Action_At`, a Timestamp, and new `Assigned_At` records when a step was placed with its assignee or reassigned. When a step opened is worked out in a view, and the turnaround query now measures from then.
 - **Glossary.** New terms for Review, Key person certification, Acting on behalf of, Bypassed, Discontinue, Assigned, Opened, and Certification statement. Turnaround time covers approval steps, Rejected (internal approval) mentions Discontinue, and the Authorized Organizational Representative, Sign-off to submit, and Sponsored programs office entries map to the new columns.
+- **`Committee` in `Organization.Organization_Type`.** The institution's own committees, such as an IRB, IACUC, or IBC, are typed Committee, as architecture decision 4.3 already said. They also carry the Committee capability, which is what rules check. An outside committee, such as a sponsor's review panel, stays External with that capability. A Governance `Committee` row's Organization is typed Committee.
 
 ## [5.3.0] - 2026-12-01
 

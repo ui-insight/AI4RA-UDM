@@ -846,6 +846,7 @@
                   "School",
                   "Institute",
                   "Center",
+                  "Committee",
                   "External"
                 ],
                 "value_definitions": {
@@ -864,11 +865,14 @@
                   "Center": {
                     "definition": "Research or service center"
                   },
+                  "Committee": {
+                    "definition": "A convened body of the institution, such as an IRB, IACUC, or IBC, whose members serve on it while holding their jobs elsewhere. An outside committee, such as a sponsor's review panel, is External"
+                  },
                   "External": {
                     "definition": "Outside the institution: sponsor, subrecipient, vendor, partner"
                   }
                 },
-                "description": "Structural classification. Functional roles (sponsor, subrecipient, vendor, committee) are recorded as OrganizationCapability rows.",
+                "description": "Structural classification. Functional roles (sponsor, subrecipient, vendor, committee) are recorded as OrganizationCapability rows, which are what cross-table rules check. The institution's own committees are typed Committee and also carry the Committee capability; an outside body that acts as a committee is External with that capability.",
                 "synonyms": "Org Type, Structural Type"
               },
               "Parent_Organization_ID": {
@@ -11214,7 +11218,7 @@
                 }
               },
               {
-                "rule": "The referenced Organization has an OrganizationCapability row whose Capability_Value_ID resolves to Committee."
+                "rule": "The referenced Organization has Organization_Type Committee and an OrganizationCapability row whose Capability_Value_ID resolves to Committee."
               }
             ]
           },
