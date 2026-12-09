@@ -1,8 +1,8 @@
 {
   "metadata": {
     "name": "UDM",
-    "version": "5.3.0",
-    "released": "2026-12-01",
+    "version": "5.4.0",
+    "released": "2026-12-08",
     "description": "Vendor-neutral research administration data model. This JSON is the machine-readable serialization of the specification in vignettes/udm-system-of-record.md: modules, tables, columns in the abstract type vocabulary, constraints, conventions, and derivation rules. It names no database engine; types.dialects maps the abstract types to native ones per engine.",
     "spec_source": "vignettes/udm-system-of-record.md",
     "changelog": "vignettes/CHANGELOG.md",
