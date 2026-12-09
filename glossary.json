@@ -1954,15 +1954,6 @@
       "source_url": "https://grants.nih.gov/grants/policy/nihgps/HTML5/section_2/2.5.1_just-in-time_procedures.htm"
     },
     {
-      "term": "Key person certification",
-      "also": "Investigator certification, PI certification",
-      "definition": "An approval step where a key person on the record certifies statements about themselves and their own part in the work. Only that person can give it. What they certify is set by the sponsor and the institution.",
-      "domain": "Proposal",
-      "udm": [
-        "Approval.Step_Type=Key_Person_Certification"
-      ]
-    },
-    {
       "term": "Key personnel",
       "also": "Senior/key personnel",
       "definition": "People who contribute in a substantive way to the scientific development or execution of a project, following NSF's definition. Changing those identified in the award generally needs sponsor approval under 2 CFR 200.308.",
@@ -2537,6 +2528,15 @@
       "source_url": "https://grants.nih.gov/news-events/nih-extramural-nexus-news/2026/06/what-is-a-person-month-how-do-i-calculate-it"
     },
     {
+      "term": "Personal certification",
+      "also": "Key person certification, investigator certification, PI certification",
+      "definition": "An approval step where a person on the record's team certifies statements about themselves and their own part in the work, whether or not they are key personnel. Only that person can give it. What they certify, and who is asked to, is set by the sponsor and the institution.",
+      "domain": "Proposal",
+      "udm": [
+        "Approval.Step_Type=Personal_Certification"
+      ]
+    },
+    {
       "term": "Personnel activity report",
       "also": "PAR, effort report, effort certification form",
       "definition": "A report, certified after the fact, that shows how one person's compensated effort was spread across all their activities for a period, sponsored and not. It is a reasonable estimate, not an exact accounting of hours.",
@@ -3085,7 +3085,7 @@
     {
       "term": "Returned",
       "also": "",
-      "definition": "An internal approval status: the proposal was sent back and must be routed again. An approval step can return it, the institution can reopen consideration of the opportunity, or a withdrawn proposal can be revised. A changed package alone voids only the sign-off.",
+      "definition": "An internal approval status: the proposal was sent back and must be routed again. An approval step can return it, the institution can reopen consideration of the opportunity, or a withdrawn proposal can be revised. A changed package, or an AOR returning only the package, undoes only the sign-off.",
       "domain": "Proposal",
       "udm": [
         "Proposal.Internal_Approval_Status=Returned"
