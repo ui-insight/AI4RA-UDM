@@ -309,7 +309,7 @@ No single entity captures "the decision" abstractly; the three representations t
 **Submission attempts.** The *fact* that a proposal went to a sponsor is research-administration data; the *mechanics* of how the submission tooling assembled and transmitted it are not.
 
 - Each transmission is one `SubmissionAttempt` row. Re-submissions add attempts; the attempt history is the row sequence by `Attempt_Number`.
-- `Proposal.Submission_Status` is the `Attempt_Status` of the newest attempt that has left Unsubmitted, as long as it is with the sponsor or the current package still matches it; before that it is Unsubmitted or Signed_Off. `Proposal.Submission_Date` and `Submission_Version` derive from the attempts.
+- `Proposal.Submission_Status` is the `Attempt_Status` of the newest attempt that has left Unsubmitted, as long as it is sent and not returned or the current package still matches it; before that it is Unsubmitted or Signed_Off. `Proposal.Submission_Date` and `Submission_Version` derive from the attempts.
 - Sponsor tracking and confirmation identifiers live on the attempt, indexed, not in free text.
 - Package assembly artifacts, connection profiles, and retry mechanics are submission-tooling internals and live in the System of Action. The transmitted package itself is a `Document` attached to the attempt; its hash is `Package_Hash`.
 
@@ -374,9 +374,9 @@ Universal status taxonomies are listed here in one place. The JSON artifact carr
 | `Award_Status` | In_Setup, Active, Suspended, Closing, Closed, Adjusting, Terminating, Terminated |
 | `Subaward_Status` | Proposed, In_Setup, Active, Suspended, Closing, Closed, Adjusting, Terminated, Not_Issued |
 | `Proposal.Internal_Approval_Status` | Draft, In_Review, Returned, Approved, Rejected |
-| `Proposal.Submission_Status` | Unsubmitted, Signed_Off, Submitted, Received, Validated, Invalid, Accepted, Failed, Recalled, Sent_Back (derived) |
+| `Proposal.Submission_Status` | Unsubmitted, Signed_Off, Submitting, Submitted, Received, Validated, Invalid, Accepted, Failed, Recalled, Sent_Back (derived) |
 | `Proposal.Decision_Status` | Unrequested, Pending, Changes_Requested, Intent_to_Award, Awarded, Declined, No_Decision, Not_Reviewed, Withdrawn |
-| `SubmissionAttempt.Attempt_Status` | Unsubmitted, Submitted, Received, Validated, Invalid, Accepted, Failed, Recalled, Sent_Back |
+| `SubmissionAttempt.Attempt_Status` | Unsubmitted, Submitting, Submitted, Received, Validated, Invalid, Accepted, Failed, Recalled, Sent_Back |
 | `RFA_Status` | Active, Closed, Superseded, Cancelled |
 | `Negotiation_Status` | Pending, Active, On_Hold, Resolved, Abandoned |
 | `Modification.Approval_Status` | Requested, Approved, Rejected, Withdrawn, Not_Required, Reversed (an Approved or Not_Required Modification that was later withdrawn by sponsor or invalidated by institutional correction; excluded from derivations of `Award.Current_End_Date` and `Award.Current_Total_Funded`) |
@@ -442,7 +442,7 @@ Some columns are derived from other data. The model specifies the rule; the impl
 | `Award.Originating_Award_ID` | Walk the `Previous_Award_ID` chain back from this Award until reaching an Award with null `Previous_Award_ID`; that Award's `Award_ID` is the originating Award. Null when this Award is itself the root (its own `Previous_Award_ID` is null). Parallels `Proposal.Originating_Proposal_ID`. | On insert/update of Award.Previous_Award_ID |
 | `Award.Current_PI_Personnel_ID` | The `Personnel_ID` of the unique active TeamRole row on this Award where `Role_Value_ID` resolves (via Canonical_Value_Code) to `PI` and the row is active on today's date (`Start_Date <= today AND (End_Date IS NULL OR End_Date >= today)`). Null when no such row exists — either the Award is in Multi_PI mode (one or more active rows resolving to `Multi_PI`) or no PI/Multi_PI rows are active (community-partner Subaward case). The exclusivity rule on TeamRole (PI vs Multi_PI is exclusive) guarantees at most one active PI row in single-PI mode | On insert/update of any TeamRole row on this Award; on the daily rollover that may change which rows are active on today's date |
 | `Subaward.Current_PI_Personnel_ID` | Symmetric to Award.Current_PI_Personnel_ID but scoped to TeamRole rows where `Subaward_ID` equals this Subaward. | On insert/update of any TeamRole row on this Subaward; on the daily rollover |
-| `Proposal.Submission_Status` | Unsubmitted while `Internal_Approval_Status` is not Approved. When Approved: the `Attempt_Status` of the newest SubmissionAttempt made since the latest approval that has left Unsubmitted, if it is with the sponsor (Submitted, Received, Validated, or Accepted) or the current package matches its `Package_Hash`, unless it is Sent_Back and a newer Final_Sign_off is Approved; otherwise Signed_Off when a Final_Sign_off on the current package is Approved, with any Release_to_Submit that follows it; otherwise Unsubmitted | On insert/update of `Proposal.Internal_Approval_Status`; on insert/update of any SubmissionAttempt or Approval row for the Proposal; when the current package changes |
+| `Proposal.Submission_Status` | Unsubmitted while `Internal_Approval_Status` is not Approved. When Approved: the `Attempt_Status` of the newest SubmissionAttempt made since the latest approval that has left Unsubmitted, if it is sent and not returned (Submitting, Submitted, Received, Validated, or Accepted) or the current package matches its `Package_Hash`, unless it is Sent_Back and a newer Final_Sign_off is Approved; otherwise Signed_Off when a Final_Sign_off on the current package is Approved, with any Release_to_Submit that follows it; otherwise Unsubmitted | On insert/update of `Proposal.Internal_Approval_Status`; on insert/update of any SubmissionAttempt or Approval row for the Proposal; when the current package changes |
 | `Proposal.Submission_Version` | The count of SubmissionAttempt rows for the Proposal whose `Attempt_Status` has left Unsubmitted; 0 before the first attempt is sent | On insert/update of a SubmissionAttempt for the Proposal |
 | `Proposal.Submission_Date` | The date of `Submitted_At` on the newest SubmissionAttempt whose `Attempt_Status` is Submitted, Received, Validated, Invalid, Accepted, Recalled, or Sent_Back; null when no attempt has reached Submitted | On insert/update of any SubmissionAttempt for the Proposal |
 | `Proposal.Internal_Approval_Status` | Draft when no Approval row exists for the Proposal; otherwise, over the rows of the highest `Approval_Round`: Rejected if any row is Rejected; Returned if any is Returned_for_Revision; Approved if every row other than Final_Sign_off and Release_to_Submit is Approved or Bypassed; In_Review otherwise | On insert/update of any Approval row on the Proposal |
@@ -471,7 +471,7 @@ The following rules require enforcement beyond what a single column declaration 
 | Proposal | `Decision_Status = 'Withdrawn'` only when at least one SubmissionAttempt for the Proposal was sent. When a withdrawn proposal is revised, a Returned_for_Revision Approval row returns `Internal_Approval_Status` to Returned and `Decision_Status` becomes Unrequested |
 | Proposal | `Decision_Status = 'Awarded'` only when `Internal_Approval_Status = 'Approved'` |
 | SubmissionAttempt | `Attempt_Number` is unique within the Proposal and consecutive from 1 |
-| SubmissionAttempt | `Submitted_At` is required when `Attempt_Status` is Submitted, Received, Validated, Invalid, Accepted, Recalled, or Sent_Back |
+| SubmissionAttempt | `Submitted_At` is required when `Attempt_Status` is any value other than Unsubmitted |
 | SubmissionAttempt | `Package_Hash` is required when `Attempt_Status` is any value other than Unsubmitted |
 | SubmissionAttempt | An attempt assembled and never sent stays at Unsubmitted as history, and the newest attempt is current |
 | SubmissionAttempt | A SubmissionAttempt is created only while the Proposal's `Internal_Approval_Status` is Approved and, when its chain has a Final_Sign_off, the current package is signed off. Earlier attempts stay as history if the proposal later leaves Approved |
@@ -859,7 +859,9 @@ A formal request for funding submitted to a sponsor.
 
 #### SubmissionAttempt
 
-One transmission of a proposal to a sponsor's submission system. `Proposal.Submission_Status` shows the `Attempt_Status` of the newest attempt that has left Unsubmitted, as long as it is with the sponsor or the current package still matches it. The attempt records what was sent, by whom, when, and what the sponsor's system said; package assembly, connection profiles, and retry mechanics stay in the System of Action.
+One transmission of a proposal to a sponsor's submission system. `Proposal.Submission_Status` shows the `Attempt_Status` of the newest attempt that has left Unsubmitted, as long as it is sent and not returned or the current package still matches it. The attempt records what was sent, by whom, when, and what the sponsor's system said; package assembly, connection profiles, and retry mechanics stay in the System of Action.
+
+While an attempt is Submitting, no new attempt is made for the Proposal and the attempt can't be recalled. Someone first confirms with the sponsor's system whether it arrived; the attempt then becomes Submitted, Received, or Failed, and only a Failed attempt is resent.
 
 | Column | Type | Required | Notes |
 |---|---|---|---|
@@ -868,8 +870,8 @@ One transmission of a proposal to a sponsor's submission system. `Proposal.Submi
 | Attempt_Number | Count | required | 1 for the first attempt; consecutive within the Proposal |
 | Channel_Value_ID | ID | optional | → AllowedValues with `Value_Group = 'SubmissionChannel'`. Recommended values: Federal_Portal / Sponsor_Portal / Email / Paper / Other |
 | Submitted_By_Personnel_ID | ID | required | → Personnel. Who transmitted the attempt: the authorized organizational representative, or the person they released it to |
-| Submitted_At | Timestamp | conditional | When the transmission was sent. Required when `Attempt_Status` is Submitted, Received, Validated, Invalid, Accepted, Recalled, or Sent_Back |
-| Attempt_Status | Status | required | Constrained: Unsubmitted / Submitted / Received / Validated / Invalid / Accepted / Failed / Recalled / Sent_Back. The attempt's state as reported by the submission tooling or the sponsor's system; Recalled means it was pulled back to be corrected and resent; Failed means it did not reach the sponsor's system; Sent_Back means it came back before the sponsor considered it, because it was lost or rejected as incomplete |
+| Submitted_At | Timestamp | conditional | When the transmission was sent. Required when `Attempt_Status` is any value other than Unsubmitted |
+| Attempt_Status | Status | required | Constrained: Unsubmitted / Submitting / Submitted / Received / Validated / Invalid / Accepted / Failed / Recalled / Sent_Back. The attempt's state as reported by the submission tooling or the sponsor's system; Submitting means it was sent and no answer has come back; Submitted means the sponsor's system took it; Recalled means it was pulled back to be corrected and resent; Failed means it did not reach the sponsor's system; Sent_Back means it came back before the sponsor considered it, because it was lost or rejected as incomplete |
 | Tracking_Identifier | ShortCode | optional | The identifier the sponsor's system assigned to this transmission |
 | Sponsor_Acknowledged_At | Timestamp | optional | When the sponsor's system acknowledged receipt |
 | Package_Hash | Hash | conditional | SHA-256 of the assembled package as transmitted, so a sign-off can be matched to what went out. Required when `Attempt_Status` is any value other than Unsubmitted |

@@ -1825,6 +1825,7 @@
                 "allowed_values": [
                   "Unsubmitted",
                   "Signed_Off",
+                  "Submitting",
                   "Submitted",
                   "Received",
                   "Validated",
@@ -1840,26 +1841,33 @@
                     "set_by": "Derived; the system computes it",
                     "next": [
                       "Signed_Off",
-                      "Submitted",
-                      "Failed"
+                      "Submitting"
                     ]
                   },
                   "Signed_Off": {
                     "definition": "The authorized organizational representative signed off on the current package, with any release to submit; it is ready to send",
                     "set_by": "Derived; the system computes it",
                     "next": [
+                      "Submitting",
+                      "Unsubmitted"
+                    ]
+                  },
+                  "Submitting": {
+                    "definition": "The newest attempt was sent to the sponsor's system and no answer has come back. Don't resend until someone confirms with the sponsor's system whether it arrived; it then becomes Submitted or Failed",
+                    "set_by": "Derived; the system computes it",
+                    "next": [
                       "Submitted",
+                      "Received",
                       "Failed",
                       "Unsubmitted"
                     ]
                   },
                   "Submitted": {
-                    "definition": "The newest attempt was sent",
+                    "definition": "The sponsor's system took the newest attempt",
                     "set_by": "Derived; the system computes it",
                     "next": [
                       "Received",
                       "Accepted",
-                      "Failed",
                       "Recalled",
                       "Unsubmitted"
                     ]
@@ -1902,11 +1910,11 @@
                     ]
                   },
                   "Failed": {
-                    "definition": "The attempt did not reach the sponsor's system, so the same package can be resent; its sign-off stands. If the package changes, the status returns to Unsubmitted",
+                    "definition": "The newest attempt did not reach the sponsor's system, so the same package can be resent; its sign-off stands. If the package changes, the status returns to Unsubmitted",
                     "set_by": "Derived; the system computes it",
                     "next": [
                       "Signed_Off",
-                      "Submitted",
+                      "Submitting",
                       "Unsubmitted"
                     ]
                   },
@@ -1928,7 +1936,7 @@
                 },
                 "description": "Where the proposal stands with the sponsor's submission system. Unsubmitted until the current package is signed off, which requires internal approval; Signed_Off once it is ready to send; then the newest SubmissionAttempt's Attempt_Status. Derived",
                 "derived": {
-                  "rule": "Unsubmitted while Internal_Approval_Status is not Approved. When Approved: the Attempt_Status of the newest SubmissionAttempt made since the latest approval that has left Unsubmitted, if it is with the sponsor (Submitted, Received, Validated, or Accepted) or the current package matches its Package_Hash, unless it is Sent_Back and a newer Final_Sign_off is Approved; otherwise Signed_Off when a Final_Sign_off on the current package is Approved, with any Release_to_Submit that follows it; otherwise Unsubmitted.",
+                  "rule": "Unsubmitted while Internal_Approval_Status is not Approved. When Approved: the Attempt_Status of the newest SubmissionAttempt made since the latest approval that has left Unsubmitted, if it is sent and not returned (Submitting, Submitted, Received, Validated, or Accepted) or the current package matches its Package_Hash, unless it is Sent_Back and a newer Final_Sign_off is Approved; otherwise Signed_Off when a Final_Sign_off on the current package is Approved, with any Release_to_Submit that follows it; otherwise Unsubmitted.",
                   "recompute_triggers": "On insert/update of Proposal.Internal_Approval_Status; on insert/update of any SubmissionAttempt or Approval row for the Proposal; when the current package changes."
                 }
               },
@@ -2192,8 +2200,8 @@
               "Submitted_At": {
                 "type": "Timestamp",
                 "required": false,
-                "conditional_required": "Required when Attempt_Status is Submitted, Received, Validated, Invalid, Accepted, Recalled, or Sent_Back",
-                "description": "When the transmission was sent. Required once Attempt_Status is Submitted or later",
+                "conditional_required": "Required when Attempt_Status is any value other than Unsubmitted",
+                "description": "When the transmission was sent. Required once Attempt_Status is Submitting or later",
                 "synonyms": "Submission Timestamp, Sent At"
               },
               "Attempt_Status": {
@@ -2201,6 +2209,7 @@
                 "required": true,
                 "allowed_values": [
                   "Unsubmitted",
+                  "Submitting",
                   "Submitted",
                   "Received",
                   "Validated",
@@ -2215,17 +2224,24 @@
                     "definition": "Assembled but not transmitted. If a newer attempt follows, it stays here as a record of a package that never went out",
                     "set_by": "The submitter",
                     "next": [
+                      "Submitting"
+                    ]
+                  },
+                  "Submitting": {
+                    "definition": "Sent to the sponsor's system and no answer has come back. Don't resend until someone confirms with the sponsor's system whether it arrived",
+                    "set_by": "The submission tooling",
+                    "next": [
                       "Submitted",
+                      "Received",
                       "Failed"
                     ]
                   },
                   "Submitted": {
-                    "definition": "Sent to the sponsor's system",
+                    "definition": "The sponsor's system took the package",
                     "set_by": "The submission tooling",
                     "next": [
                       "Received",
                       "Accepted",
-                      "Failed",
                       "Recalled"
                     ]
                   },
@@ -2262,7 +2278,7 @@
                     ]
                   },
                   "Failed": {
-                    "definition": "The attempt did not reach the sponsor's system, so the same package can be resent; terminal for this attempt",
+                    "definition": "Confirmed not to have reached the sponsor's system, so the same package can be resent in a new attempt; terminal for this attempt",
                     "set_by": "The submission tooling",
                     "next": []
                   },
@@ -2277,7 +2293,7 @@
                     "next": []
                   }
                 },
-                "description": "The attempt's state as reported by the submission tooling or the sponsor's system. Unsubmitted while assembled but not transmitted; Submitted once sent; Received when the sponsor's system acknowledged it; Validated or Invalid on the sponsor's checks; Accepted when the sponsor took it in for consideration; Failed when it did not reach the sponsor's system; Recalled when it was pulled back to be corrected and resent; Sent_Back when it came back before the sponsor considered it",
+                "description": "The attempt's state as reported by the submission tooling or the sponsor's system. Unsubmitted while assembled but not transmitted; Submitting once sent and before any answer; Submitted when the sponsor's system took it; Received when the sponsor's system acknowledged it; Validated or Invalid on the sponsor's checks; Accepted when the sponsor took it in for consideration; Failed when it did not reach the sponsor's system; Recalled when it was pulled back to be corrected and resent; Sent_Back when it came back before the sponsor considered it",
                 "synonyms": "Grants.gov Status, Portal Status"
               },
               "Tracking_Identifier": {
@@ -2315,17 +2331,20 @@
                 }
               },
               {
-                "rule": "Submitted_At is required when Attempt_Status is Submitted, Received, Validated, Invalid, Accepted, Recalled, or Sent_Back.",
+                "rule": "Submitted_At is required when Attempt_Status is any value other than Unsubmitted.",
                 "structured": {
                   "type": "conditional_required",
                   "condition_column": "Attempt_Status",
                   "condition_values": [
+                    "Submitting",
                     "Submitted",
                     "Received",
                     "Validated",
                     "Invalid",
                     "Accepted",
-                    "Recalled"
+                    "Failed",
+                    "Recalled",
+                    "Sent_Back"
                   ],
                   "required_columns": [
                     "Submitted_At"
@@ -2340,6 +2359,9 @@
               },
               {
                 "rule": "A SubmissionAttempt is created only while the Proposal's Internal_Approval_Status is Approved and, when its chain has a Final_Sign_off, the current package is signed off. Earlier attempts stay as history if the proposal later leaves Approved."
+              },
+              {
+                "rule": "No new SubmissionAttempt is created for a Proposal while one of its attempts is Submitting. Someone first confirms with the sponsor's system whether it arrived, and the attempt becomes Submitted, Received, or Failed."
               },
               {
                 "rule": "An attempt becomes Recalled only while the Proposal's Decision_Status is Unrequested or Pending."

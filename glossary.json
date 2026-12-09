@@ -3346,8 +3346,8 @@
     },
     {
       "term": "Submitted (submission)",
-      "also": "",
-      "definition": "A submission status: the attempt was sent.",
+      "also": "Sent",
+      "definition": "A submission status: the sponsor's system took the package.",
       "domain": "Proposal",
       "udm": [
         "Proposal.Submission_Status=Submitted"
@@ -3355,10 +3355,13 @@
     },
     {
       "term": "Submitting",
-      "also": "",
-      "definition": "The process of sending a package to the sponsor's system. It takes moments, so the UDM records the result, Submitted or Failed, and not this step.",
+      "also": "Sending, in transit, awaiting confirmation",
+      "definition": "A submission status: the package was sent to the sponsor's system and no answer has come back. Don't resend until someone confirms with the sponsor's system whether it arrived; it then becomes Submitted or Failed.",
       "domain": "Proposal",
-      "udm": []
+      "udm": [
+        "SubmissionAttempt.Attempt_Status=Submitting",
+        "Proposal.Submission_Status=Submitting"
+      ]
     },
     {
       "term": "Submitting organization",

@@ -9,6 +9,10 @@ The UDM follows [Semantic Versioning](https://semver.org/):
 
 While the UDM is in active development and has no production adopters, breaking changes can ship in a minor version. Each one is marked as breaking in the changelog. Major versions are reserved for stable releases.
 
+## [Unreleased]
+
+- **Submitting in `Proposal.Submission_Status` and `SubmissionAttempt.Attempt_Status` (breaking).** A sent package now waits at Submitting until the sponsor's system answers. An attempt goes from Unsubmitted to Submitting, then to Submitted, Received, or Failed. Submitted now means the sponsor's system took the package, so Submitted no longer leads to Failed, and Failed comes only from Submitting. While an attempt is Submitting, no new attempt is made and it can't be recalled. `Submitted_At` is now required from Submitting on; the structured form of that rule also gains the Sent_Back it was missing. The pipeline view counts Submitting proposals. The status chart gains a Submitting box, with Submitted drawn as an optional step, and the Glossary revises Submitting and Submitted (submission).
+
 ## [5.3.0] - 2026-12-01
 
 - **`PersonnelIdentifier`: a person's IDs in other systems (breaking).** A new Actors table holds ORCID, eRA Commons ID, NSF ID, and sponsor login IDs, one row per identifier, in the same shape as `OrganizationIdentifier`. `Personnel.ORCID` is removed, and `PersonnelCredential.Credential_Type` loses `eRA_Commons_ID`, `NSF_FastLane_ID`, and `Sponsor_Login_ID`. `PersonnelCredential` now holds only things that are issued or verified and can expire or be revoked, including standing authorities such as the AOR registration. The NSF type is now `NSF_ID`, NSF's own name for the ID it assigns to each user of its systems, since FastLane is retired. `Sponsor_Login_ID` and `Other` rows name their issuing organization, and their values are unique within that organization. ORCID is still the first key for matching duplicate people, now read from `PersonnelIdentifier`. The Glossary adds NSF ID and Person identifier, and Credential no longer covers sponsor-system logins.
