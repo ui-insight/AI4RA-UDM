@@ -273,9 +273,9 @@ open_step AS (
   SELECT
     a.Related_Entity_ID AS Proposal_ID,
     a.Approval_Step_Order,
-    a.Step_Type_Value_ID,
+    a.Step_Type,
     a.Assigned_Personnel_ID,
-    a.Created_At AS Assigned_At,
+    COALESCE(a.Assigned_At, a.Created_At) AS Assigned_At,
     ROW_NUMBER() OVER (PARTITION BY a.Related_Entity_ID ORDER BY a.Approval_Step_Order ASC, a.Created_At ASC) AS rn
   FROM Approval a
   JOIN current_round cr ON cr.Proposal_ID = a.Related_Entity_ID AND cr.Approval_Round = a.Approval_Round
@@ -285,14 +285,13 @@ SELECT
   p.Proposal_ID,
   p.Proposal_Number,
   p.Proposal_Title,
-  v.Value_Code AS Current_Step,
+  os.Step_Type AS Current_Step,
   os.Assigned_Personnel_ID,
   os.Assigned_At,
   CURRENT_DATE - CAST(os.Assigned_At AS DATE) AS Days_At_Current_Step,
   p.Internal_Approval_Status
 FROM Proposal p
 JOIN open_step os ON os.Proposal_ID = p.Proposal_ID AND os.rn = 1
-JOIN AllowedValues v ON v.AllowedValue_ID = os.Step_Type_Value_ID
 WHERE p.Internal_Approval_Status = 'In_Review';
 ```
 
@@ -506,7 +505,7 @@ SELECT p.Proposal_ID, p.Proposal_Number, p.Total_Proposed_Budget, p.Submission_S
 FROM Proposal p
 WHERE p.Is_Active = true
   AND (p.Decision_Status IN ('Pending', 'Changes_Requested', 'Intent_to_Award')
-       OR (p.Decision_Status = 'Unrequested' AND p.Submission_Status IN ('Submitted', 'Received', 'Validated')));
+       OR (p.Decision_Status = 'Unrequested' AND p.Submission_Status IN ('Submitting', 'Submitted', 'Received', 'Validated')));
 
 -- Proposal volume and proposal dollars: filter by Submission_Date. A proposal counts once however many attempts it took
 SELECT COUNT(*) AS Proposal_Volume, SUM(p.Total_Proposed_Budget) AS Proposal_Dollars
@@ -540,11 +539,27 @@ JOIN AllowedValues av ON av.AllowedValue_ID = t.Transaction_Type_Value_ID
 WHERE COALESCE(av.Canonical_Value_Code, av.Value_Code) IN ('Expense', 'Cost_Transfer_In', 'Cost_Transfer_Out', 'Adjustment', 'Reversal')
   AND t.Is_Active = true;
 
--- Turnaround time: calendar days for each finished approval step
-SELECT ap.Approval_ID, ap.Related_Entity_Type, ap.Related_Entity_ID,
-       DATE_DIFF('day', CAST(ap.Created_At AS DATE), ap.Action_Date) AS Turnaround_Days
+-- Turnaround time: calendar days for each finished approval step, from when it opened
+-- Opened: when the round was routed for the first block; otherwise the latest action in the blocks before it
+WITH opened AS (
+  SELECT ap.Approval_ID,
+         COALESCE(
+           (SELECT MAX(b.Action_At) FROM Approval b
+            WHERE b.Related_Entity_Type = ap.Related_Entity_Type AND b.Related_Entity_ID = ap.Related_Entity_ID
+              AND b.Approval_Round = ap.Approval_Round AND b.Approval_Step_Order < ap.Approval_Step_Order
+              AND b.Step_Type <> 'Discontinue'),
+           (SELECT MIN(r.Created_At) FROM Approval r
+            WHERE r.Related_Entity_Type = ap.Related_Entity_Type AND r.Related_Entity_ID = ap.Related_Entity_ID
+              AND r.Approval_Round = ap.Approval_Round)
+         ) AS Opened_At
+  FROM Approval ap
+)
+SELECT ap.Approval_ID, ap.Related_Entity_Type, ap.Related_Entity_ID, o.Opened_At, ap.Action_At,
+       DATE_DIFF('day', CAST(o.Opened_At AS DATE), CAST(ap.Action_At AS DATE)) AS Turnaround_Days
 FROM Approval ap
-WHERE ap.Action_Date IS NOT NULL;
+JOIN opened o ON o.Approval_ID = ap.Approval_ID
+WHERE ap.Action_At IS NOT NULL
+  AND ap.Step_Type <> 'Discontinue';
 ```
 
 To see where an award's final reports stand during closeout, read its `Deliverable` rows. An award with no final report has no rows:

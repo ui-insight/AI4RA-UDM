@@ -30,12 +30,12 @@ A Protocol reviewed at a Meeting, with agenda position, vote tally, and committe
 
 #### MemberRecusal
 
-A CommitteeMember recused from review of a specific Protocol, permanently or for one meeting.
+A committee member recused from review of a specific Protocol, permanently or for one meeting.
 
 | Column | Type | Required | Notes |
 |---|---|---|---|
 | MemberRecusal_ID | ID | required | PK |
-| CommitteeMember_ID | ID | required | → CommitteeMember. The committee member |
+| OrganizationRole_ID | ID | required | → OrganizationRole. The member: their role row at the committee's Organization |
 | Protocol_ID | ID | required | → Protocol. The parent protocol |
 | Recusal_Reason | LongText | required | Why the member is recused |
 | Recused_Date | Date | required | When the recusal was declared |
@@ -46,3 +46,4 @@ A CommitteeMember recused from review of a specific Protocol, permanently or for
 
 - **MeetingProtocolReview**: A Protocol appears at most once on a given Meeting's review agenda: (Meeting_ID, Protocol_ID) is unique.
 - **MemberRecusal**: Meeting_ID is required when Is_Permanent = false and must be null when Is_Permanent = true.
+- **MemberRecusal**: The OrganizationRole is at the Organization of a Committee.

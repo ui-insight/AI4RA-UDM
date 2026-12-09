@@ -91,7 +91,7 @@ Every table has a primary key named `TableName_ID`. The primary key is opaque (n
 
 ### Hierarchy
 
-Self-referencing parent/child relationships use a `Parent_TableName_ID` column: an organization's parent unit, an account's parent, an award's prime segment, a cascading subaward's parent, a two-level vocabulary's parent value. Used by Organization, Account, Award, Subaward, AllowedValues. A chain to an earlier row of the same table uses `Previous_TableName_ID` instead: the earlier-stage row (Budget, Effort, CostShare, Payment; see *Lifecycle_Stage discriminator*), the predecessor in a renewal cycle (ComplianceRequirement), the prior version (Document), the proposal-stage role an award-stage role was copied from (TeamRole), or the predecessor in a lineage (Proposal, Award). A hierarchy and a chain are different relationships and carry different names.
+Self-referencing parent/child relationships use a `Parent_TableName_ID` column: an organization's parent unit, an account's parent, an award's prime segment, a cascading subaward's parent, a team's parent team, a two-level vocabulary's parent value. Used by Organization, Account, Award, Subaward, Team, AllowedValues. A chain to an earlier row of the same table uses `Previous_TableName_ID` instead: the earlier-stage row (Budget, Effort, CostShare, Payment; see *Lifecycle_Stage discriminator*), the predecessor in a renewal cycle (ComplianceRequirement), the prior version (Document), the proposal-stage role an award-stage role was copied from (TeamRole), or the predecessor in a lineage (Proposal, Award). A reporting line between positions uses `Reports_To_Position_ID`, since people report along lines that can differ from how organizations nest. A hierarchy and a chain are different relationships and carry different names.
 
 ### Role-named foreign keys
 
@@ -294,7 +294,7 @@ Foreign-engagement disclosures (foreign affiliations, foreign appointments, fore
 
 No single entity captures "the decision" abstractly; the three representations together do.
 
-**Committee membership vs ProtocolRole.** Membership on a *reviewing committee* (the IRB board, the IACUC committee) is an OrganizationRole row on the committee Organization with `Role_Value_ID` resolving to `Member`, `Chair`, etc. Personnel on a *submitted protocol* (the PI's study team, coordinators, lab manager) are ProtocolRole rows on the ComplianceRequirement. The same person may appear in both contexts (an IRB board member can also be a Co_Investigator on someone else's protocol); the rows are independent.
+**Committee membership vs ProtocolRole.** Membership on a *reviewing committee* (the IRB board, the IACUC committee) is an OrganizationRole row on the committee Organization with `Role_Value_ID` resolving to `Member`, `Head`, etc. Personnel on a *submitted protocol* (the PI's study team, coordinators, lab manager) are ProtocolRole rows on the ComplianceRequirement. The same person may appear in both contexts (an IRB board member can also be a Co_Investigator on someone else's protocol); the rows are independent.
 
 **Deadline vs first-class due dates.** Several entities carry their own due-date columns (Deliverable.Due_Date, Closeout milestones, RFA.Submission_Deadline, RFA.LOI_Deadline, ComplianceRequirement.Expiration_Date). The Deadline attachment is for *ad-hoc obligations that don't have a first-class entity*. If the obligation is already modeled by a first-class entity with a due date, the due date lives on that entity and is not duplicated as a Deadline row. Use Deadline only for obligations that don't otherwise have a structured home (a one-off reporting commitment from a sponsor letter; an internal milestone tied to an Award; a reminder attached to an RFA that isn't a sponsor deadline).
 
@@ -309,7 +309,7 @@ No single entity captures "the decision" abstractly; the three representations t
 **Submission attempts.** The *fact* that a proposal went to a sponsor is research-administration data; the *mechanics* of how the submission tooling assembled and transmitted it are not.
 
 - Each transmission is one `SubmissionAttempt` row. Re-submissions add attempts; the attempt history is the row sequence by `Attempt_Number`.
-- `Proposal.Submission_Status` is the `Attempt_Status` of the newest attempt that has left Unsubmitted, as long as it is with the sponsor or the current package still matches it; before that it is Unsubmitted or Signed_Off. `Proposal.Submission_Date` and `Submission_Version` derive from the attempts.
+- `Proposal.Submission_Status` is the `Attempt_Status` of the newest attempt that has left Unsubmitted, as long as it is sent and not returned or the current package still matches it; before that it is Unsubmitted or Signed_Off. `Proposal.Submission_Date` and `Submission_Version` derive from the attempts.
 - Sponsor tracking and confirmation identifiers live on the attempt, indexed, not in free text.
 - Package assembly artifacts, connection profiles, and retry mechanics are submission-tooling internals and live in the System of Action. The transmitted package itself is a `Document` attached to the attempt; its hash is `Package_Hash`.
 
@@ -374,9 +374,9 @@ Universal status taxonomies are listed here in one place. The JSON artifact carr
 | `Award_Status` | In_Setup, Active, Suspended, Closing, Closed, Adjusting, Terminating, Terminated |
 | `Subaward_Status` | Proposed, In_Setup, Active, Suspended, Closing, Closed, Adjusting, Terminated, Not_Issued |
 | `Proposal.Internal_Approval_Status` | Draft, In_Review, Returned, Approved, Rejected |
-| `Proposal.Submission_Status` | Unsubmitted, Signed_Off, Submitted, Received, Validated, Invalid, Accepted, Failed, Recalled, Sent_Back (derived) |
+| `Proposal.Submission_Status` | Unsubmitted, Signed_Off, Submitting, Submitted, Received, Validated, Invalid, Accepted, Failed, Recalled, Sent_Back (derived) |
 | `Proposal.Decision_Status` | Unrequested, Pending, Changes_Requested, Intent_to_Award, Awarded, Declined, No_Decision, Not_Reviewed, Withdrawn |
-| `SubmissionAttempt.Attempt_Status` | Unsubmitted, Submitted, Received, Validated, Invalid, Accepted, Failed, Recalled, Sent_Back |
+| `SubmissionAttempt.Attempt_Status` | Unsubmitted, Submitting, Submitted, Received, Validated, Invalid, Accepted, Failed, Recalled, Sent_Back |
 | `RFA_Status` | Active, Closed, Superseded, Cancelled |
 | `Negotiation_Status` | Pending, Active, On_Hold, Resolved, Abandoned |
 | `Modification.Approval_Status` | Requested, Approved, Rejected, Withdrawn, Not_Required, Reversed (an Approved or Not_Required Modification that was later withdrawn by sponsor or invalidated by institutional correction; excluded from derivations of `Award.Current_End_Date` and `Award.Current_Total_Funded`) |
@@ -442,7 +442,7 @@ Some columns are derived from other data. The model specifies the rule; the impl
 | `Award.Originating_Award_ID` | Walk the `Previous_Award_ID` chain back from this Award until reaching an Award with null `Previous_Award_ID`; that Award's `Award_ID` is the originating Award. Null when this Award is itself the root (its own `Previous_Award_ID` is null). Parallels `Proposal.Originating_Proposal_ID`. | On insert/update of Award.Previous_Award_ID |
 | `Award.Current_PI_Personnel_ID` | The `Personnel_ID` of the unique active TeamRole row on this Award where `Role_Value_ID` resolves (via Canonical_Value_Code) to `PI` and the row is active on today's date (`Start_Date <= today AND (End_Date IS NULL OR End_Date >= today)`). Null when no such row exists — either the Award is in Multi_PI mode (one or more active rows resolving to `Multi_PI`) or no PI/Multi_PI rows are active (community-partner Subaward case). The exclusivity rule on TeamRole (PI vs Multi_PI is exclusive) guarantees at most one active PI row in single-PI mode | On insert/update of any TeamRole row on this Award; on the daily rollover that may change which rows are active on today's date |
 | `Subaward.Current_PI_Personnel_ID` | Symmetric to Award.Current_PI_Personnel_ID but scoped to TeamRole rows where `Subaward_ID` equals this Subaward. | On insert/update of any TeamRole row on this Subaward; on the daily rollover |
-| `Proposal.Submission_Status` | Unsubmitted while `Internal_Approval_Status` is not Approved. When Approved: the `Attempt_Status` of the newest SubmissionAttempt made since the latest approval that has left Unsubmitted, if it is with the sponsor (Submitted, Received, Validated, or Accepted) or the current package matches its `Package_Hash`, unless it is Sent_Back and a newer Final_Sign_off is Approved; otherwise Signed_Off when a Final_Sign_off on the current package is Approved, with any Release_to_Submit that follows it; otherwise Unsubmitted | On insert/update of `Proposal.Internal_Approval_Status`; on insert/update of any SubmissionAttempt or Approval row for the Proposal; when the current package changes |
+| `Proposal.Submission_Status` | Unsubmitted while `Internal_Approval_Status` is not Approved. When Approved: the `Attempt_Status` of the newest SubmissionAttempt made since the latest approval that has left Unsubmitted, if it is sent and not returned (Submitting, Submitted, Received, Validated, or Accepted) or the current package matches its `Package_Hash`, unless it is Sent_Back and a newer Final_Sign_off is Approved; otherwise Signed_Off when a Final_Sign_off on the current package is Approved, with any Release_to_Submit that follows it; otherwise Unsubmitted | On insert/update of `Proposal.Internal_Approval_Status`; on insert/update of any SubmissionAttempt or Approval row for the Proposal; when the current package changes |
 | `Proposal.Submission_Version` | The count of SubmissionAttempt rows for the Proposal whose `Attempt_Status` has left Unsubmitted; 0 before the first attempt is sent | On insert/update of a SubmissionAttempt for the Proposal |
 | `Proposal.Submission_Date` | The date of `Submitted_At` on the newest SubmissionAttempt whose `Attempt_Status` is Submitted, Received, Validated, Invalid, Accepted, Recalled, or Sent_Back; null when no attempt has reached Submitted | On insert/update of any SubmissionAttempt for the Proposal |
 | `Proposal.Internal_Approval_Status` | Draft when no Approval row exists for the Proposal; otherwise, over the rows of the highest `Approval_Round`: Rejected if any row is Rejected; Returned if any is Returned_for_Revision; Approved if every row other than Final_Sign_off and Release_to_Submit is Approved or Bypassed; In_Review otherwise | On insert/update of any Approval row on the Proposal |
@@ -471,7 +471,7 @@ The following rules require enforcement beyond what a single column declaration 
 | Proposal | `Decision_Status = 'Withdrawn'` only when at least one SubmissionAttempt for the Proposal was sent. When a withdrawn proposal is revised, a Returned_for_Revision Approval row returns `Internal_Approval_Status` to Returned and `Decision_Status` becomes Unrequested |
 | Proposal | `Decision_Status = 'Awarded'` only when `Internal_Approval_Status = 'Approved'` |
 | SubmissionAttempt | `Attempt_Number` is unique within the Proposal and consecutive from 1 |
-| SubmissionAttempt | `Submitted_At` is required when `Attempt_Status` is Submitted, Received, Validated, Invalid, Accepted, Recalled, or Sent_Back |
+| SubmissionAttempt | `Submitted_At` is required when `Attempt_Status` is any value other than Unsubmitted |
 | SubmissionAttempt | `Package_Hash` is required when `Attempt_Status` is any value other than Unsubmitted |
 | SubmissionAttempt | An attempt assembled and never sent stays at Unsubmitted as history, and the newest attempt is current |
 | SubmissionAttempt | A SubmissionAttempt is created only while the Proposal's `Internal_Approval_Status` is Approved and, when its chain has a Final_Sign_off, the current package is signed off. Earlier attempts stay as history if the proposal later leaves Approved |
@@ -480,8 +480,13 @@ The following rules require enforcement beyond what a single column declaration 
 | PreAwardAuthorization | `Authorization_Date` and `Authorizing_Personnel_ID` are required when `Authorization_Status` is Approved, Converted_To_Award, or Expired_Unused, and kept if an approved authorization is later Revoked |
 | PreAwardAuthorization | While `Authorization_Status` is Requested or Approved, the Proposal referenced by `Proposal_ID` has `Decision_Status` Pending, Changes_Requested, Intent_to_Award, or Awarded, and an Awarded proposal's Award is not yet accepted |
 | PreAwardAuthorization | When `Authorization_Status` is Converted_To_Award, the Proposal referenced by `Proposal_ID` has `Decision_Status` Awarded |
-| Approval | `Approver_Personnel_ID` and `Action_Date` are required when `Approval_Status` is Approved, Rejected, Bypassed, or Returned_for_Revision |
-| Approval | `Review_Topic_Value_ID` is required when `Step_Type` resolves to Supplementary_Review; `Signed_Package_Hash` when it resolves to Final_Sign_off and the step is Approved; `Delegate_Personnel_ID` when it resolves to Release_to_Submit and the step is Approved |
+| Approval | `Approver_Personnel_ID` and `Action_At` are required when `Approval_Status` is Approved, Rejected, Bypassed, or Returned_for_Revision |
+| Approval | A Review names exactly one of `Reviewing_Position_ID`, or `Approval_Role_Value_ID` together with `Reviewing_Organization_ID`. On every other `Step_Type`, those columns and `Review_Topic_Value_ID` are null |
+| Approval | Key_Person_Certification: the person whose certification it is (`On_Behalf_Of_Personnel_ID` when set, otherwise `Approver_Personnel_ID`) holds an active TeamRole with `Is_Key_Personnel` true on the record, or on the Award or Subaward the record belongs to. It is never Bypassed, `Certification_Statement_Text` is required when it is Approved, and a Document recording the person's decision is attached when `On_Behalf_Of_Personnel_ID` is set |
+| Approval | On a Review, `On_Behalf_Of_Personnel_ID` is set only when an alternate acts: the person named holds the position the step goes to, and `Approver_Personnel_ID` holds an active OrganizationRole whose `Alternate_For_Position_ID` is that position |
+| Approval | `Approval_Status` is Bypassed only when `Step_Type` is Review, and `Notes` is required when it is Bypassed |
+| Approval | A Discontinue is recorded only with `Approval_Status` Rejected, and `Notes` is required. It may be recorded at any time, including while the record is Draft or after approval, and the blocks rule does not hold it |
+| Approval | `Signed_Package_Hash` is required when `Step_Type` is Final_Sign_off and the step is Approved; `Delegate_Personnel_ID` when it is Release_to_Submit and the step is Approved |
 | Approval | Blocks: within one (`Related_Entity_Type`, `Related_Entity_ID`, `Approval_Round`), no row leaves Pending while a row with a lower `Approval_Step_Order` is Pending |
 | Approval | Rounds: a step that is Returned_for_Revision is not reopened; the rerun steps are new rows with `Approval_Round` one higher, consecutive from 1 within the record |
 | Approval | Voiding: a Final_Sign_off whose `Signed_Package_Hash` no longer equals the record's current package hash becomes Voided, and any Release_to_Submit that followed it in the same round becomes Voided with it. The same happens to the latest sign-off when an attempt on that package becomes Sent_Back |
@@ -512,6 +517,9 @@ The following rules require enforcement beyond what a single column declaration 
 | Terms | Exactly one of `Award_ID` or `Subaward_ID` is non-null |
 | Terms | One Terms row per parent agreement |
 | TeamRole | At most one of `Award_ID` or `Subaward_ID` is non-null; both are null while the row is proposal-stage |
+| TeamRole | `Team_ID`, when set, references a Team with the same `Proposal_ID` |
+| TeamRole | A row whose `Role_Value_ID` resolves to Team_Lead has `Team_ID` set, and that Team has no `Organization_ID` |
+| Team | `Parent_Team_ID`, when set, references a Team with the same `Proposal_ID`, and the `Parent_Team_ID` chain is acyclic |
 | TeamRole | When `Award_ID` is set, `Award.Proposal_ID` equals this row's `Proposal_ID`; when `Subaward_ID` is set, `Subaward.Proposal_ID` equals it |
 | TeamRole | `Previous_TeamRole_ID`, when set, references a row with the same `Proposal_ID` whose `Award_ID` and `Subaward_ID` are both null |
 | TeamRole | For a given (proposal or agreement, `Personnel_ID`, `Role_Value_ID`), the `(Start_Date, End_Date)` ranges are non-overlapping (null `End_Date` is treated as +infinity) |
@@ -526,7 +534,8 @@ The following rules require enforcement beyond what a single column declaration 
 | Effort | For a given (`TeamRole_ID`, `Lifecycle_Stage`) and active rows only (`Is_Active = true`), the `(Period_Start_Date, Period_End_Date)` ranges are non-overlapping |
 | Budget | `Proposal_ID` is required at every Lifecycle_Stage; exactly one of `Award_ID` or `Subaward_ID` is non-null when `Lifecycle_Stage` is Approved, Current, or Actual |
 | Budget | Mode-specific required columns: `Module_Count` and `Module_Size_Amount` when `Budget_Mode = 'Modular'`; `Budget_Category_ID` and `Amount` when `Budget_Mode = 'Itemized'` |
-| Budget | At most one row per (`Proposal_ID`, post-award anchor, `Lifecycle_Stage`, `Period_Start_Date`, `Version_Number`, `Budget_Category_ID`), where the post-award anchor is the non-null one of `Award_ID` or `Subaward_ID` (or null at the Proposed stage). For the uniqueness key, null `Budget_Category_ID` values are treated as a single distinct value |
+| Budget | At most one row per (`Proposal_ID`, post-award anchor, `Team_ID`, `Lifecycle_Stage`, `Period_Start_Date`, `Version_Number`, `Budget_Category_ID`), where the post-award anchor is the non-null one of `Award_ID` or `Subaward_ID` (or null at the Proposed stage). For the uniqueness key, null `Team_ID` and `Budget_Category_ID` values are each treated as a single distinct value |
+| Budget | `Team_ID`, when set, references a Team with the same `Proposal_ID` |
 | Budget | For a given (`Proposal_ID`, post-award anchor, `Lifecycle_Stage`) and active rows only (`Is_Active = true`), the `(Period_Start_Date, Period_End_Date)` ranges are non-overlapping |
 | Budget | **Outer-edge coverage.** For an Award (or Subaward), the MAX `Period_End_Date` across active Current-stage Budget rows for that anchor equals the Award's `Current_End_Date` (or Subaward's `Current_End_Date`). When an end-date-changing Modification advances `Current_End_Date`, a new Current-stage Budget row is created (per *Modification effect on the Budget chain*) so this equality is restored. Intermediate period rows may have earlier `Period_End_Date` values by design — the invariant binds only the latest period |
 | Budget | **Inner-edge coverage.** For an Award (or Subaward), the MIN `Period_Start_Date` across active Current-stage Budget rows for that anchor equals the Award's `Original_Start_Date` (or Subaward's `Original_Start_Date`). The chain rules above keep this equality stable across Modifications |
@@ -558,6 +567,11 @@ The following rules require enforcement beyond what a single column declaration 
 | ConflictOfInterest | `Management_Plan_Description` is required when `Review_Outcome` is `Manageable_Conflict` or `Management_Plan_Required` |
 | AllowedValues | `Value_Code` is unique within `Value_Group` |
 | OrganizationRole | At most one of `Award_ID`, `Subaward_ID`, `RFA_ID`, `Proposal_ID` is non-null. All null indicates a role at the Organization not scoped to a specific funding artifact |
+| OrganizationRole | When `Position_ID` is set, `Organization_ID` and `Role_Value_ID` equal those of the referenced Position |
+| OrganizationRole | `Alternate_For_Position_ID` is required when `Role_Value_ID` resolves to Alternate and null otherwise; the referenced Position is at the same `Organization_ID` as the row |
+| OrganizationRole | `Alternate_Order` is required when `Alternate_For_Position_ID` is set, and unique among rows for the same `Alternate_For_Position_ID` whose `Start_Date` to `End_Date` ranges overlap |
+| Position | The `Reports_To_Position_ID` chain is acyclic: following it from any row reaches a row whose `Reports_To_Position_ID` is null |
+| PersonnelCredential | `Position_ID` is required when `Credential_Type` is Authorized_Organizational_Representative or Signatory_Delegate, may be set when it is Empowered_Official, and is null for every other `Credential_Type` |
 | OtherSupport | `External_Sponsor_Name` is required when `External_Sponsor_Organization_ID` is null |
 | ConflictOfInterest | `Entity_Name` is required when `Entity_Organization_ID` is null |
 | Document | `Version_Number` is 1 when `Previous_Document_ID` is null, and equals the predecessor's `Version_Number` + 1 when `Previous_Document_ID` is non-null |
@@ -686,6 +700,7 @@ A person's IDs in other systems, such as ORCID or an eRA Commons ID, are in Pers
 | Personnel_ID | ID | required | → Personnel |
 | Credential_Type | Status | required | Constrained: Citizenship / Visa_Status / Permanent_Resident_Status / CITI_Training / IRB_Training / IACUC_Training / Biosafety_Training / Export_Control_Training / Security_Clearance / Background_Check / Authorized_Organizational_Representative / Signatory_Delegate / Empowered_Official / Other |
 | Credential_Value | MediumName | required | PII. The credential's value (ISO 3166 country code for Citizenship, a clearance level, the AOR registry identifier, etc.) |
+| Position_ID | ID | conditional | → Position. The position the standing authority is held under; its `Position_Title` is the title printed beside the person's signature. Required for Authorized_Organizational_Representative and Signatory_Delegate, optional for Empowered_Official, null for every other type |
 | Issuing_Authority_Organization_ID | ID | optional | → Organization. The issuing or attesting authority |
 | Issued_Date | Date | optional | |
 | Expiration_Date | Date | optional | Null when the credential does not expire |
@@ -714,11 +729,12 @@ Institutional entities that participate in research funding flows: sponsors, aca
 |---|---|---|---|
 | Organization_ID | ID | required | PK |
 | Organization_Name | MediumName | required | |
-| Organization_Type | Status | required | Structural classification. Constrained: Department / College / School / Institute / Center / External. Functional roles (sponsor, subrecipient, vendor, committee) are recorded as OrganizationCapability rows, not as Organization_Type values |
+| Organization_Type | Status | required | Structural classification. Constrained: Department / College / School / Institute / Center / Committee / External. Committee is a convened body of the institution, such as an IRB, IACUC, or IBC; an outside committee, such as a sponsor's review panel, is External. Functional roles (sponsor, subrecipient, vendor, committee) are recorded as OrganizationCapability rows, not as Organization_Type values |
 | Parent_Organization_ID | ID | optional | → Organization (self-referencing) |
 | Sponsor_Type | Status | conditional | Constrained when present: Federal / State / Local / Nonprofit / Industry / Higher_Ed / Foreign_Government / Tribal / Internal / Other. It says what kind of organization this is. How money reached the institution is on the Award (`Is_Flow_Through`). Required when the Organization has an OrganizationCapability row with Capability = 'Sponsor' or 'Subrecipient' |
 | Is_Foreign | Boolean | optional | Whether the organization is outside the United States and its territories. Foreign_Government organizations are always foreign |
-| Is_Medical_School | Boolean | optional | Whether this unit is the institution's medical school or part of it. Set on the school and on each unit within it |
+| Is_Academic | Boolean | optional | Whether this organization is organized for teaching, research, or scholarship by faculty, as opposed to an administrative or service office. Set on each organization separately, by what it is rather than where it sits, since academic and non-academic organizations can sit inside each other. Each institution decides which of its organizations are academic |
+| Is_Medical_School | Boolean | optional | Whether this organization is the institution's medical school or inside it, as HERD counts medical school R&D. Set on the school and on every organization within it, whatever their function |
 
 #### OrganizationCapability
 
@@ -765,20 +781,37 @@ Email, phone, fax, mobile, and address records. Each record attaches to exactly 
 
 #### OrganizationRole
 
-A person's role at an Organization. Generalizes the committee-member and external-party contact patterns: an IRB committee member, a program officer at NSF, an Authorized Official at a community-partner subrecipient, a financial contact at a vendor, an institutional Sponsored Programs liaison. Distinct from TeamRole (institutional staff on an Award) and ProtocolRole (personnel on a compliance protocol).
+A person's role at an Organization. Generalizes the committee-member and external-party contact patterns: an IRB committee member, a program officer at NSF, an Authorized Official at a community-partner subrecipient, a financial contact at a vendor, an institutional Sponsored Programs liaison. Distinct from TeamRole (institutional staff on an Award) and ProtocolRole (personnel on a compliance protocol). When the role is a standing seat, `Position_ID` names it, so a handoff is one row ending and another starting.
 
 | Column | Type | Required | Notes |
 |---|---|---|---|
 | OrganizationRole_ID | ID | required | PK |
 | Personnel_ID | ID | required | → Personnel |
 | Organization_ID | ID | required | → Organization. The Organization the person holds a role at |
-| Role_Value_ID | ID | required | → AllowedValues with `Value_Group = 'OrganizationRole'`. Recommended values include the committee roles (Chair / Vice_Chair / Member / Ex_Officio / Alternate) and the external-party-contact roles (Program_Officer / Grants_Management_Specialist / Contract_Officer / Scientific_Review_Officer / Authorized_Official / Signing_Official / Technical_Contact / Financial_Contact / Compliance_Contact / Subrecipient_PI_Contact / Subrecipient_Project_Lead). Staff assignments at the institution's own office are roles too: Sponsored_Programs_Administrator / Award_Administrator / Administrative_Contact, scoped to the record |
+| Role_Value_ID | ID | required | → AllowedValues with `Value_Group = 'OrganizationRole'`. Recommended values include the leadership and committee roles (Head / Delegate / Member / Ex_Officio / Alternate / Observer) and the external-party-contact roles (Program_Officer / Grants_Management_Specialist / Contract_Officer / Scientific_Review_Officer / Authorized_Official / Signing_Official / Technical_Contact / Financial_Contact / Compliance_Contact / Subrecipient_PI_Contact / Subrecipient_Project_Lead). Staff assignments at the institution's own office are roles too: Sponsored_Programs_Administrator / Award_Administrator / Administrative_Contact, scoped to the record. `Head` is the person who leads the organization; local titles such as chair, dean, director, or committee chair map to it through `Canonical_Value_Code`. `Delegate` acts for the organization in their own name, such as a vice chair or associate dean. `Alternate` stands in for the holder of a position when that person is unavailable |
+| Position_ID | ID | optional | → Position. The position the person holds, when the role is a standing seat. When set, `Organization_ID` and `Role_Value_ID` equal the position's. Record-scoped assignments have no position |
+| Alternate_For_Position_ID | ID | conditional | → Position. The position this person stands in for when its holder is unavailable, with the same authority. Required when `Role_Value_ID` resolves to Alternate; null otherwise. Someone who covers several positions holds one row for each |
+| Alternate_Order | Count | conditional | The order alternates for the same position are called on: 1 for the first, 2 for the next. Required when `Alternate_For_Position_ID` is set |
 | Award_ID | ID | optional | → Award. Scoping when the role applies to a specific Award |
 | Subaward_ID | ID | optional | → Subaward. Scoping when the role applies to a specific Subaward |
 | RFA_ID | ID | optional | → RFA. Scoping when the role applies to a specific funding opportunity |
 | Proposal_ID | ID | optional | → Proposal. Scoping when the role applies to a specific proposal: the sponsored programs administrator shepherding it, the department's administrative contact |
 | Start_Date | Date | optional | |
-| End_Date | Date | optional | |
+| End_Date | Date | optional | Null while current. A committee member on leave has the row ended and a new one started on return |
+
+#### Position
+
+A standing seat at an organization that exists whoever holds it: a department head, the director of sponsored programs, the authorized organizational representative's seat, or any job someone holds in research administration. A person holds a position through an OrganizationRole row with `Position_ID` set. HR attributes of a position, such as a position number, FTE, or funding lines, belong to an HR module that extends this table.
+
+| Column | Type | Required | Notes |
+|---|---|---|---|
+| Position_ID | ID | required | PK |
+| Organization_ID | ID | required | → Organization. The organization the position sits at |
+| Position_Title | MediumName | required | The position's title, as printed beside its holder's signature on sponsor forms and agreements, for example Director, Office of Sponsored Programs. It can differ from the holder's HR job title. When the title changes, it is edited here, since the position is the same; signed packages keep the title they were signed under |
+| Role_Value_ID | ID | required | → AllowedValues with `Value_Group = 'OrganizationRole'`. The general role the position fills at its organization, such as Head, Delegate, or Sponsored_Programs_Administrator |
+| Reports_To_Position_ID | ID | optional | → Position. The position this one answers to. A person's supervisor is whoever holds the position theirs reports to. An institution without reporting lines leaves it empty and routes by organization heads |
+
+Reporting lines and the organization hierarchy are different facts. Walking up `Reports_To_Position_ID` often gives the same chain as walking up `Parent_Organization_ID` and taking each Head, but joint appointments and staff who report across organizations are where they differ. The lead on a particular project comes from TeamRole, not from Position.
 
 ---
 
@@ -859,7 +892,9 @@ A formal request for funding submitted to a sponsor.
 
 #### SubmissionAttempt
 
-One transmission of a proposal to a sponsor's submission system. `Proposal.Submission_Status` shows the `Attempt_Status` of the newest attempt that has left Unsubmitted, as long as it is with the sponsor or the current package still matches it. The attempt records what was sent, by whom, when, and what the sponsor's system said; package assembly, connection profiles, and retry mechanics stay in the System of Action.
+One transmission of a proposal to a sponsor's submission system. `Proposal.Submission_Status` shows the `Attempt_Status` of the newest attempt that has left Unsubmitted, as long as it is sent and not returned or the current package still matches it. The attempt records what was sent, by whom, when, and what the sponsor's system said; package assembly, connection profiles, and retry mechanics stay in the System of Action.
+
+While an attempt is Submitting, no new attempt is made for the Proposal and the attempt can't be recalled. Someone first confirms with the sponsor's system whether it arrived; the attempt then becomes Submitted, Received, or Failed, and only a Failed attempt is resent.
 
 | Column | Type | Required | Notes |
 |---|---|---|---|
@@ -868,12 +903,29 @@ One transmission of a proposal to a sponsor's submission system. `Proposal.Submi
 | Attempt_Number | Count | required | 1 for the first attempt; consecutive within the Proposal |
 | Channel_Value_ID | ID | optional | → AllowedValues with `Value_Group = 'SubmissionChannel'`. Recommended values: Federal_Portal / Sponsor_Portal / Email / Paper / Other |
 | Submitted_By_Personnel_ID | ID | required | → Personnel. Who transmitted the attempt: the authorized organizational representative, or the person they released it to |
-| Submitted_At | Timestamp | conditional | When the transmission was sent. Required when `Attempt_Status` is Submitted, Received, Validated, Invalid, Accepted, Recalled, or Sent_Back |
-| Attempt_Status | Status | required | Constrained: Unsubmitted / Submitted / Received / Validated / Invalid / Accepted / Failed / Recalled / Sent_Back. The attempt's state as reported by the submission tooling or the sponsor's system; Recalled means it was pulled back to be corrected and resent; Failed means it did not reach the sponsor's system; Sent_Back means it came back before the sponsor considered it, because it was lost or rejected as incomplete |
+| Submitted_At | Timestamp | conditional | When the transmission was sent. Required when `Attempt_Status` is any value other than Unsubmitted |
+| Attempt_Status | Status | required | Constrained: Unsubmitted / Submitting / Submitted / Received / Validated / Invalid / Accepted / Failed / Recalled / Sent_Back. The attempt's state as reported by the submission tooling or the sponsor's system; Submitting means it was sent and no answer has come back; Submitted means the sponsor's system took it; Recalled means it was pulled back to be corrected and resent; Failed means it did not reach the sponsor's system; Sent_Back means it came back before the sponsor considered it, because it was lost or rejected as incomplete |
 | Tracking_Identifier | ShortCode | optional | The identifier the sponsor's system assigned to this transmission |
 | Sponsor_Acknowledged_At | Timestamp | optional | When the sponsor's system acknowledged receipt |
 | Package_Hash | Hash | conditional | SHA-256 of the assembled package as transmitted, so a sign-off can be matched to what went out. Required when `Attempt_Status` is any value other than Unsubmitted |
 | Notes | LongText | optional | Validation messages, the reason for a recall |
+
+#### Team
+
+A part of one proposal, and of the award it becomes, that the sponsor treats as its own unit, with its own lead, people, and budget: the overall project, an administrative core, a core, or a research project in a center or program project grant. It is not a separate award, a funding segment (`Award.Parent_Award_ID`), or a subaward. Rows exist only when the sponsor recognizes parts; a single-project proposal has none. The award reaches its teams through `Award.Proposal_ID`, with no copy step.
+
+| Column | Type | Required | Notes |
+|---|---|---|---|
+| Team_ID | ID | required | PK |
+| Proposal_ID | ID | required | → Proposal. The proposal the team is part of |
+| Parent_Team_ID | ID | optional | → Team. The team this one sits under, such as a project under the overall team. Null at the top |
+| Team_Type_Value_ID | ID | required | → AllowedValues with `Value_Group = 'TeamType'`. Recommended values: Overall / Administrative_Core / Core / Project / Other |
+| Team_Name | MediumName | required | The team's name, for example Core B: Biostatistics |
+| Sponsor_Team_Identifier | ShortCode | optional | The sponsor's identifier for the team, such as an NIH sub-project number |
+| Organization_ID | ID | optional | → Organization. The standing organization a core is, when it exists apart from this proposal. Its lead is then the holder of the organization's Head position, so the team has no Team_Lead TeamRole. Null for a team that exists only for this proposal |
+| Is_Funded | Boolean | optional | Whether the sponsor funded this team. Null until the decision; false when the sponsor funded the award without it |
+
+People join a team through `TeamRole.Team_ID`, and budget lines through `Budget.Team_ID`; both are null for the whole proposal. Members report to their team's lead, and a team's lead reports to the lead of its parent team, or to the PI at the top.
 
 #### PreAwardAuthorization
 
@@ -1093,8 +1145,9 @@ Roles attach to the proposal first and to the funding instrument (Award or Subaw
 | Proposal_ID | ID | required | → Proposal. The proposal the role was proposed on. Always set; stable across the proposal-stage row and the award-stage rows copied from it |
 | Award_ID | ID | conditional | → Award. Set once the proposal is funded. At most one of `Award_ID` or `Subaward_ID` is non-null; both null while the row is proposal-stage |
 | Subaward_ID | ID | conditional | → Subaward. Set once the proposal is funded. At most one of `Award_ID` or `Subaward_ID` is non-null; both null while the row is proposal-stage |
+| Team_ID | ID | optional | → Team. The team the role is on, when the proposal has teams. Null means the whole proposal |
 | Previous_TeamRole_ID | ID | optional | → TeamRole. Chain pointer: an award-stage row points at the proposal-stage row it was copied from; null on proposal-stage rows and on roles added after funding |
-| Role_Value_ID | ID | required | → AllowedValues with `Value_Group = 'TeamRole'`. Recommended values: PI / Co_PI / Co_I / Multi_PI / Coordinator / Cohort_Participant / Coach / Mentor / Trainee |
+| Role_Value_ID | ID | required | → AllowedValues with `Value_Group = 'TeamRole'`. Recommended values: PI / Co_PI / Co_I / Multi_PI / Coordinator / Cohort_Participant / Coach / Mentor / Trainee / Team_Lead. Team_Lead leads one team and is set with `Team_ID` |
 | Coach_Personnel_ID | ID | optional | → Personnel. For cohort participation |
 | FTE_Percent | Percent | optional | Committed effort percentage (0.00–100.00). The authoritative "what was promised" figure. Institutions typically arrange a person's concurrent FTE commitments not to exceed 100%, but this is a data invariant the institution maintains; the spec does not enforce a per-person sum constraint |
 | Credit_Percent | Percent | optional | Investigator credit allocation. Institutions that allocate credit typically arrange `Credit_Percent` to sum to 100 across active credit-bearing roles on the parent agreement, but this is a data invariant the institution maintains; the spec does not enforce a sum-to-100 constraint. Some institutions skip credit allocation, allow tolerances during transitions, or apply waivers |
@@ -1127,6 +1180,7 @@ Per-stage effort detail for a TeamRole. The Lifecycle_Stage column distinguishes
 | Certifier_Personnel_ID | ID | conditional | → Personnel. Required when Lifecycle_Stage = 'Certified' |
 | Certification_Date | Date | conditional | Required when Lifecycle_Stage = 'Certified' |
 | Certification_Statement_Text | LongText | conditional | The legal attestation text the certifier accepted. Required when Lifecycle_Stage = 'Certified'. Recorded verbatim because the legal force of effort certification depends on what the certifier saw and accepted |
+| Certification_Statement_Version | ShortCode | optional | The institution's version of the statement template the text came from, so certifications under older wording can be found without comparing texts |
 | Certification_Signature_Reference | URL | optional | Reference to a stored signature artifact (signed PDF, e-signature service record, IDP claim). Optional but expected when audit traceability of the signature event matters |
 
 ---
@@ -1146,6 +1200,7 @@ Detailed line items for a budget at a specific lifecycle stage. Each Budget row 
 | Proposal_ID | ID | required | → Proposal. The originating Proposal; stable across all Lifecycle_Stages. The `Previous_Budget_ID` chain spans the Proposed → Approved → Current → Actual progression without changing anchor |
 | Award_ID | ID | conditional | → Award. Exactly one of Award_ID or Subaward_ID is non-null when Lifecycle_Stage is Approved, Current, or Actual |
 | Subaward_ID | ID | conditional | → Subaward. Exactly one of Award_ID or Subaward_ID is non-null when Lifecycle_Stage is Approved, Current, or Actual |
+| Team_ID | ID | optional | → Team. The team this line belongs to, when the sponsor asks for the budget by team. Null for a budget of the whole proposal |
 | Period_Start_Date | Date | required | |
 | Period_End_Date | Date | required | |
 | Version_Number | Count | required | Revision number within (`Proposal_ID`, post-award anchor, `Lifecycle_Stage`, `Period_Start_Date`). Starts at 1 in each stage and increments per revision |
@@ -1452,7 +1507,7 @@ Institution-specific controlled vocabularies. The `Value_Group` column names a f
 | Parent_AllowedValue_ID | ID | optional | → AllowedValues. Self-referencing. Set when the vocabulary is two-level: this row is a member of the value set that its parent row defines. CommunicationResponseValue rows carry the CommunicationResponseType row they answer as parent |
 | Canonical_Value_Code | ShortCode | optional | The canonical code (across institutions) that this local code maps to. Null when the local code has no canonical equivalent. Used by cross-institution queries to normalize values |
 
-**Canonical Value_Group names:** ContactType, OrganizationCapability, TeamRole, OrganizationRole, ProtocolRole, FundType, TransactionType, ModificationEventType, ActionType, DocumentType, FinanceCodePurpose, COIRelationshipType, CostShareCommitmentType, RestrictionType, DeadlineType, ProposalType, FundingMechanism, ComplianceReviewPathway, ComplianceClassificationLevel, CommunicationResponseType, CommunicationResponseValue, SubmissionChannel, ApprovalStepType, ReviewTopic.
+**Canonical Value_Group names:** ContactType, OrganizationCapability, TeamRole, OrganizationRole, ProtocolRole, FundType, TransactionType, ModificationEventType, ActionType, DocumentType, FinanceCodePurpose, COIRelationshipType, CostShareCommitmentType, RestrictionType, DeadlineType, ProposalType, FundingMechanism, ComplianceReviewPathway, ComplianceClassificationLevel, CommunicationResponseType, CommunicationResponseValue, SubmissionChannel, TeamType, ReviewTopic.
 
 #### BudgetCategory
 
@@ -1520,26 +1575,37 @@ Inbound or outbound correspondence between the institution and an external party
 
 #### Approval
 
-One step in an approval chain on a record: who was asked to decide what, in which block and round, and what they decided. Each step names what is decided (its step type), never only the office. Steps sharing an order number form a block and run in parallel; a block waits on the previous one. A return reruns the affected steps as new rows in the next round. A sign-off records the hash of the package it approved and is Voided when that package changes. Attaches to Proposal, Modification, Subaward, PreAwardAuthorization, Closeout, and Deliverable; replaces the former ProposalApproval.
+One step in an approval chain on a record: who was asked to decide what, in which block and round, and what they decided. Each step names what is decided (its step type), never only the office. Steps sharing an order number form a block and run in parallel; a block waits on the previous one. A return reruns the affected steps as new rows in the next round. A sign-off records the hash of the package it approved and is Voided when that package changes. Attaches to Proposal, Modification, Subaward, PreAwardAuthorization, Closeout, and Deliverable.
 
 | Column | Type | Required | Notes |
 |---|---|---|---|
 | Approval_ID | ID | required | PK |
 | Related_Entity_Type | Status | required | Constrained: Proposal / Modification / Subaward / PreAwardAuthorization / Closeout / Deliverable |
 | Related_Entity_ID | ID | required | The row in the table named by Related_Entity_Type |
-| Step_Type_Value_ID | ID | required | → AllowedValues with `Value_Group = 'ApprovalStepType'`. Recommended values: Budget_Review / Compliance_Review / Supplementary_Review / PI_Certification / Co_PI_Certification / Department_Review / College_Review / Pre_Award_Review / Final_Sign_off / Release_to_Submit / Post_Award_Review / Other. What is decided at this step |
-| Approval_Role | Status | required | Constrained: PI / Co_Investigator / Department_Chair / College_Dean / Center_Director / OSP_Pre_Award / Compliance_Office / VPR / Authorized_Organizational_Representative / Other. Who decides it |
-| Reviewing_Organization_ID | ID | optional | → Organization. The unit performing the step; one Department_Review per department on the team, one College_Review per college |
-| Review_Topic_Value_ID | ID | conditional | → AllowedValues with `Value_Group = 'ReviewTopic'`. Required when Step_Type resolves to Supplementary_Review: one step per topic that applies |
+| Step_Type | Status | required | Constrained: Review / Key_Person_Certification / Final_Sign_off / Release_to_Submit / Discontinue. What is decided at this step. A fixed list, because each value carries its own rules; the variety between institutions is in who reviews and on what topic |
+| Reviewing_Position_ID | ID | optional | → Position. For a Review that goes to a seat: the position whose holder decides, such as the dean of Engineering |
+| Approval_Role_Value_ID | ID | optional | → AllowedValues with `Value_Group = 'OrganizationRole'`. For a Review that goes to a role: the role a person must hold at `Reviewing_Organization_ID` to act, such as Head or Sponsored_Programs_Administrator |
+| Reviewing_Organization_ID | ID | optional | → Organization. For a Review that goes to a role: the part of the institution reviewing. A proposal with a team across organizations carries one Review per organization |
+| Review_Topic_Value_ID | ID | optional | → AllowedValues with `Value_Group = 'ReviewTopic'`. Recommended values: Budget / Export_Control / Cost_Share / Indirect_Rate_Waiver / Conflict_Of_Interest / Human_Subjects / Animal_Use / Biosafety / Data_Management / Subrecipient / Other. What a Review looks at, when it looks at one topic: one step per topic that applies |
 | Approval_Step_Order | Count | required | Position in the chain. Rows sharing an order number form a block and run in parallel |
 | Approval_Round | Count | required | 1 for the first routing; a return reruns the affected steps as new rows in the next round |
-| Assigned_Personnel_ID | ID | optional | → Personnel. The person expected to act; a queue label, not a gate |
-| Approver_Personnel_ID | ID | conditional | → Personnel. Who acted. Required when Approval_Status is Approved, Rejected, Bypassed, or Returned_for_Revision |
+| Assigned_Personnel_ID | ID | optional | → Personnel. The person expected to act; a queue label, not a gate. Anyone holding the step's position, or its role at the reviewing organization, may act, and an alternate may act on behalf of the position's holder |
+| Assigned_At | Timestamp | optional | When the step was placed with `Assigned_Personnel_ID`, or most recently reassigned |
+| Approver_Personnel_ID | ID | conditional | → Personnel. Who acted. Required when Approval_Status is Approved, Rejected, Bypassed, or Returned_for_Revision. For a Bypassed step, the person who bypassed it |
+| On_Behalf_Of_Personnel_ID | ID | optional | → Personnel. The person whose decision this was, when someone else acted on the step: the position holder an alternate stood in for, or a key person whose certification staff recorded from a decision made outside the system. Null when the approver acted in their own name, as a delegate does |
 | Delegate_Personnel_ID | ID | conditional | → Personnel. For Release_to_Submit: the person the signed package was released to. Required when that step is Approved |
-| Approval_Status | Status | required | Constrained: Pending / Approved / Rejected / Bypassed / Returned_for_Revision / Voided |
+| Approval_Status | Status | required | Constrained: Pending / Approved / Rejected / Bypassed / Returned_for_Revision / Voided. Bypassed is for Reviews only: skipped without the reviewer's decision by a person the institution authorizes to bypass reviews |
 | Signed_Package_Hash | Hash | conditional | SHA-256 of the package a Final_Sign_off approved. Required when that step is Approved; the step is Voided when the current package hash no longer matches |
-| Action_Date | Date | conditional | Required when Approval_Status is not Pending |
-| Notes | LongText | optional | Conditions, or the reason for a return or rejection |
+| Action_At | Timestamp | conditional | When the step was acted on. Required when Approval_Status is not Pending |
+| Certification_Statement_Text | LongText | conditional | The statement the person accepted, in full, as shown. Required when `Step_Type` is Key_Person_Certification and the step is Approved; optional on other steps that showed one, such as a Final_Sign_off |
+| Certification_Statement_Version | ShortCode | optional | The institution's version of the statement template the text came from |
+| Notes | LongText | optional | Conditions, or the reason for a return or rejection. Required for a Bypassed step and for a Discontinue |
+
+**Step types.** A Review is part of the institution deciding whether to support the record. A Key_Person_Certification is a key person certifying statements about themselves and their own part in the work; only that person can give it. A Final_Sign_off is the authorized organizational representative's approval of an assembled package. A Release_to_Submit hands the signed package to a named person to send. A Discontinue stops the record from going forward outside the normal chain, when the PI decides not to submit, the deadline passes, or the request is no longer needed.
+
+**Acting for someone else.** A delegate acts in their own name. An alternate acts on behalf of the position's holder, and the step names both people. A Review the reviewer decided outside the system is Approved on their behalf, with evidence attached; a Bypassed Review went ahead without the reviewer's decision.
+
+**When a step opened** is worked out, not stored: for the first block of a round, when the round was routed; for a later block, the latest `Action_At` in the blocks before it. Turnaround time runs from then to `Action_At`.
 
 #### CommunicationResponse
 
@@ -1634,12 +1700,13 @@ Work items attached to entities: checklist items, service requests, modification
 
 ### Encoding an approval chain on Approval
 
-`Approval` is a configurable chain, not a fixed one. An institution whose routing is: central office finalizes (Budget_Review and Compliance_Review in parallel), then signatures (PI_Certification, one Department_Review per department, one College_Review per college, in parallel), then Pre_Award_Review, then Final_Sign_off by the AOR, encodes it as:
+`Approval` is a configurable chain, not a fixed one. An institution whose routing is: central office finalizes (a budget Review and a compliance Review in parallel), then signatures (the PI's Key_Person_Certification, one Review per department, one per college, in parallel), then the sponsored programs office's Review, then Final_Sign_off by the AOR, encodes it as:
 
-- Rows per Proposal created at routing time, with `Approval_Step_Order` 1 for the central block, 2 for the signature block, 3 for Pre_Award_Review, 4 for Final_Sign_off. Rows sharing an order run in parallel; a block waits on the previous one.
-- `Step_Type_Value_ID` names what is decided; `Approval_Role` names who; `Reviewing_Organization_ID` names the department or college for the per-unit steps.
-- Auto-assignment is application logic: the application resolves each role and unit to a person via OrganizationRole (who chairs the department, who is the dean) and sets `Assigned_Personnel_ID`. Whoever holds the role may act; `Approver_Personnel_ID` records who did.
+- Rows per Proposal created at routing time, with `Approval_Step_Order` 1 for the central block, 2 for the signature block, 3 for the sponsored programs office's Review, 4 for Final_Sign_off. Rows sharing an order run in parallel; a block waits on the previous one.
+- `Step_Type` names what is decided. A Review names who decides it, either a Position (`Reviewing_Position_ID`, such as the dean of Engineering) or a role at an organization (`Approval_Role_Value_ID` Head with `Reviewing_Organization_ID` the department). `Review_Topic_Value_ID` names the topic of the central Reviews, such as Budget or Cost_Share.
+- Auto-assignment is application logic: the application resolves each position or role to a person through OrganizationRole and sets `Assigned_Personnel_ID` and `Assigned_At`. Whoever holds the position or role may act, an alternate may act on behalf of its holder, and `Approver_Personnel_ID` records who did.
 - A return reruns the affected steps as new rows in `Approval_Round` 2; nothing is overwritten.
+- If the PI decides not to submit, or the deadline passes first, a Discontinue row is recorded as Rejected with the reason in `Notes`, whatever block the chain is in.
 - Final_Sign_off records `Signed_Package_Hash`. If the package changes afterward, that row and any Release_to_Submit that followed it become Voided, and a new sign-off is needed. Transmitting the package is a SubmissionAttempt. Approval to pursue the opportunity and sign-off to submit are separate gates: a voided sign-off returns `Submission_Status` to Unsubmitted and leaves `Internal_Approval_Status` at Approved.
 - "This step is always third" is data, not schema: the chain is a row template the application applies. Which block comes first is institutional configuration; the standard does not prescribe it.
 
@@ -1708,7 +1775,7 @@ Institutions with substantial ticket volume that need structured analysis beyond
 - Polymorphic Attachment tables: Document, Communication, Restriction, Deadline, Classification, Action, Approval. These generalize the everyday "attach a document to an award" idea to all the records that accumulate around an entity. Deadline tracks *when* an obligation is due; Action tracks *what* work to do.
 - Subaward spans pre-award (Proposal_ID, Subaward_Status='Proposed') and post-award (Prime_Award_ID, any Subaward_Status other than Proposed or Not_Issued) on a single row identity. Subaward is a first-class parent for Terms, Budget, Payment, Modification, Transaction, CostShare, Equipment, Deliverable, Closeout, and all Attachment tables via the two-FK exclusive-or attachment pattern. Subaward carries Administering_Organization_ID and Parent_Subaward_ID to match Award's structure.
 - Award.Parent_Award_ID groups incremental segments under one award identity; Award.Previous_Award_ID points at the predecessor on a competing renewal (parallel to Proposal.Previous_Proposal_ID). Award.Originating_Award_ID is a derived stored column pointing at the root of the Previous_Award_ID chain (parallel to Proposal.Originating_Proposal_ID), so lineage queries do not require recursive CTE traversal. Subaward renewal lineage flows through the Prime Award chain (no dedicated `Previous_Subaward_ID`); Subaward.Parent_Subaward_ID handles within-prime cascading/amended subawards. The discriminator between Modification, Parent_Award_ID, and Previous_Award_ID is documented in *Semantic conventions*.
-- Organization_Type carries structural classification (Department / College / School / Institute / Center / External). Functional roles (Sponsor, Subrecipient, Vendor, Committee, Prime_Sponsor, Program_Office, Pass_Through_Entity) are recorded as OrganizationCapability rows so a single Organization can play multiple roles across contexts.
+- Organization_Type carries structural classification (Department / College / School / Institute / Center / Committee / External). Functional roles (Sponsor, Subrecipient, Vendor, Committee, Prime_Sponsor, Program_Office, Pass_Through_Entity) are recorded as OrganizationCapability rows so a single Organization can play multiple roles across contexts.
 - Three parallel "person-in-role" tables capture personnel relationships: TeamRole (institutional staff on an Award or Subaward), OrganizationRole (anyone playing a role at an Organization: committee member, sponsor program officer, subrecipient AO, vendor contact, institutional liaison), and ProtocolRole (personnel on a compliance protocol, including the responsible PI). Each uses a Role_Value_ID FK to AllowedValues with its own canonical Value_Group.
 - TeamRole is limited to award-side staffing (PI / Co_PI / Co_I / Multi_PI / Coordinator / Cohort_Participant / Coach / Mentor / Trainee). Protocol staff and the protocol PI live in ProtocolRole. Sponsor-side, subrecipient-side, vendor-side, and committee roles live in OrganizationRole. Trainee appointment metadata (slot, eligibility, payback obligations) is in Local extensions.
 - Compliance covers regulatory requirements across regimes (ComplianceRequirement is intentionally generic across IRB / IACUC / IBC / COI / Radiation / Export_Control / Other, with renewal chaining via Previous_ComplianceRequirement_ID, AllowedValues-backed Review_Pathway and Classification_Level vocabularies that vary by Requirement_Type, separate Issuing_Authority and Reviewing_Authority Organization references, and nullable Expiration_Date for non-expiring determinations). ComplianceCoverage is the M:N junction between requirements and Awards (or Subawards); ProtocolRole is the protocol-scoped roster (the responsible PI plus study staff). Personal disclosures live in ConflictOfInterest (extended for foreign-engagement disclosures). External research support is split into OtherSupport (the *fact* of outside support, person-anchored) and OtherSupportDisclosure (the *event* of disclosing that fact, with optional triggering Proposal or Award). Invention disclosures and the full tech-transfer pipeline are out of scope; institutions running tech-transfer programs add a local extension or attach disclosures as Documents (see Local extensions).

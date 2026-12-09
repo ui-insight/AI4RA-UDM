@@ -190,7 +190,7 @@ The "three amounts" (proposed/approved/current) become snapshots in the same lin
 
 ### 4.3 Committee → Organization specialization
 
-**Decision:** Model IRB, IACUC, IBC, and other regulatory committees as `Organization` rows with `Organization_Type = "Committee"`. Committee membership uses an existing `ProjectRole`-shaped pattern or a small membership extension if the standard pattern doesn't fit.
+**Decision:** Model IRB, IACUC, IBC, and other regulatory committees as `Organization` rows with `Organization_Type = "Committee"` and the Committee capability. Committee membership uses `OrganizationRole` at the committee's Organization; the Governance module's `Committee` table adds only what convening needs.
 
 **Rationale:** A committee is an institutional entity with members and a meeting schedule. The Organization pattern already handles "institutional entity with members" via role-named FKs. No new top-level table; the polymorphic role pattern handles the roster.
 

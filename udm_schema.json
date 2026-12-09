@@ -78,12 +78,13 @@
     },
     "hierarchy": {
       "name": "Hierarchy",
-      "description": "Self-referencing parent/child relationships use a Parent_TableName_ID column: an organization's parent unit, an account's parent, an award's prime segment, a cascading subaward's parent, a two-level vocabulary's parent value. A chain to an earlier row of the same table uses Previous_TableName_ID instead: the earlier-stage row (Budget, Effort, CostShare, Payment), the predecessor in a renewal cycle (ComplianceRequirement), the prior version (Document), the proposal-stage role an award-stage role was copied from (TeamRole), or the predecessor in a lineage (Proposal, Award). A hierarchy and a chain are different relationships and carry different names.",
+      "description": "Self-referencing parent/child relationships use a Parent_TableName_ID column: an organization's parent unit, an account's parent, an award's prime segment, a cascading subaward's parent, a team's parent team, a two-level vocabulary's parent value. A chain to an earlier row of the same table uses Previous_TableName_ID instead: the earlier-stage row (Budget, Effort, CostShare, Payment), the predecessor in a renewal cycle (ComplianceRequirement), the prior version (Document), the proposal-stage role an award-stage role was copied from (TeamRole), or the predecessor in a lineage (Proposal, Award). A reporting line between positions uses Reports_To_Position_ID, since people report along lines that can differ from how organizations nest. A hierarchy and a chain are different relationships and carry different names.",
       "tables": [
         "Organization",
         "Account",
         "Award",
         "Subaward",
+        "Team",
         "AllowedValues"
       ],
       "chains": [
@@ -374,7 +375,7 @@
         "CommunicationResponseType",
         "CommunicationResponseValue",
         "SubmissionChannel",
-        "ApprovalStepType",
+        "TeamType",
         "ReviewTopic"
       ]
     },
@@ -654,6 +655,16 @@
                 "pii": true,
                 "synonyms": "Credential"
               },
+              "Position_ID": {
+                "type": "ID",
+                "required": false,
+                "conditional_required": "Required when Credential_Type is Authorized_Organizational_Representative or Signatory_Delegate; optional for Empowered_Official; null for every other type",
+                "references": {
+                  "table": "Position",
+                  "column": "Position_ID"
+                },
+                "description": "The position the standing authority is held under. Its Position_Title is the title printed beside the person's signature"
+              },
               "Issuing_Authority_Organization_ID": {
                 "type": "ID",
                 "required": false,
@@ -724,7 +735,12 @@
                 "required": false,
                 "description": "Free-text notes about this credential"
               }
-            }
+            },
+            "constraints": [
+              {
+                "rule": "Position_ID is required when Credential_Type is Authorized_Organizational_Representative or Signatory_Delegate, may be set when it is Empowered_Official, and is null for every other Credential_Type."
+              }
+            ]
           },
           "PersonnelIdentifier": {
             "description": "A person's ID in another system: ORCID, eRA Commons ID, NSF ID, or a login at another sponsor system. One row per identifier; a person may carry several. Parallels OrganizationIdentifier. These are research administration identifiers that HRIS does not hold, so they are in scope for any Personnel, employee or external.",
@@ -830,6 +846,7 @@
                   "School",
                   "Institute",
                   "Center",
+                  "Committee",
                   "External"
                 ],
                 "value_definitions": {
@@ -848,11 +865,14 @@
                   "Center": {
                     "definition": "Research or service center"
                   },
+                  "Committee": {
+                    "definition": "A convened body of the institution, such as an IRB, IACUC, or IBC, whose members serve on it while holding their jobs elsewhere. An outside committee, such as a sponsor's review panel, is External"
+                  },
                   "External": {
                     "definition": "Outside the institution: sponsor, subrecipient, vendor, partner"
                   }
                 },
-                "description": "Structural classification. Functional roles (sponsor, subrecipient, vendor, committee) are recorded as OrganizationCapability rows.",
+                "description": "Structural classification. Functional roles (sponsor, subrecipient, vendor, committee) are recorded as OrganizationCapability rows, which are what cross-table rules check. The institution's own committees are typed Committee and also carry the Committee capability; an outside body that acts as a committee is External with that capability.",
                 "synonyms": "Org Type, Structural Type"
               },
               "Parent_Organization_ID": {
@@ -921,10 +941,16 @@
                 "required": false,
                 "description": "Whether the organization is outside the United States and its territories. Foreign_Government organizations are always foreign"
               },
+              "Is_Academic": {
+                "type": "Boolean",
+                "required": false,
+                "description": "Whether this organization is organized for teaching, research, or scholarship by faculty, as opposed to an administrative or service office. Set on each organization separately, by what it is rather than where it sits, since academic and non-academic organizations can sit inside each other. Each institution decides which of its organizations are academic",
+                "synonyms": "Academic Unit, Academic Department"
+              },
               "Is_Medical_School": {
                 "type": "Boolean",
                 "required": false,
-                "description": "Whether this unit is the institution's medical school or part of it. Set on the school and on each unit within it"
+                "description": "Whether this organization is the institution's medical school or inside it, as HERD counts medical school R&D. Set on the school and on every organization within it, whatever their function"
               }
             },
             "constraints": [
@@ -1144,7 +1170,7 @@
             ]
           },
           "OrganizationRole": {
-            "description": "A person's role at an Organization. Generalizes the committee-member and external-party contact patterns. Distinct from TeamRole (institutional staff on an Award) and ProtocolRole (personnel on a compliance protocol). Also carries staff assignments: which person at the institution's office is responsible for a proposal, award, or subaward, as a role at that office scoped to the record.",
+            "description": "A person's role at an Organization. Generalizes the committee-member and external-party contact patterns. Distinct from TeamRole (institutional staff on an Award) and ProtocolRole (personnel on a compliance protocol). Also carries staff assignments: which person at the institution's office is responsible for a proposal, award, or subaward, as a role at that office scoped to the record. When the role is a standing seat, Position_ID names it.",
             "columns": {
               "OrganizationRole_ID": {
                 "type": "ID",
@@ -1179,11 +1205,12 @@
                 },
                 "value_group": "OrganizationRole",
                 "recommended_values": [
-                  "Chair",
-                  "Vice_Chair",
+                  "Head",
+                  "Delegate",
                   "Member",
                   "Ex_Officio",
                   "Alternate",
+                  "Observer",
                   "Program_Officer",
                   "Grants_Management_Specialist",
                   "Contract_Officer",
@@ -1199,8 +1226,33 @@
                   "Award_Administrator",
                   "Administrative_Contact"
                 ],
-                "description": "The person's role at the organization: a committee seat, the external contact role they fill for a sponsor or subrecipient, or a staff assignment at the institution's own office (the sponsored programs administrator on a proposal, the award administrator on an award, the department's administrative contact)",
-                "synonyms": "Role, Position, Title at Org"
+                "description": "The person's role at the organization: a committee seat, the external contact role they fill for a sponsor or subrecipient, or a staff assignment at the institution's own office (the sponsored programs administrator on a proposal, the award administrator on an award, the department's administrative contact). Head is the person who leads the organization; local titles such as chair, dean, director, or committee chair map to it through Canonical_Value_Code. Delegate is someone authorized to act for the organization in their own name, such as a vice chair or associate dean. Alternate stands in for the holder of a position when that person is unavailable",
+                "synonyms": "Role, Title at Org"
+              },
+              "Position_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Position",
+                  "column": "Position_ID"
+                },
+                "description": "The position the person holds, when the role is a standing seat. When set, Organization_ID and Role_Value_ID equal the position's. Record-scoped assignments have no position"
+              },
+              "Alternate_For_Position_ID": {
+                "type": "ID",
+                "required": false,
+                "conditional_required": "Required when Role_Value_ID resolves to Alternate; null otherwise",
+                "references": {
+                  "table": "Position",
+                  "column": "Position_ID"
+                },
+                "description": "The position this person stands in for when its holder is unavailable, with the same authority. Pointing at the position rather than its holder means the alternate stays in place when the holder changes. Someone who covers several positions holds one row for each"
+              },
+              "Alternate_Order": {
+                "type": "Count",
+                "required": false,
+                "conditional_required": "Required when Alternate_For_Position_ID is set",
+                "description": "The order alternates for the same position are called on: 1 for the first, 2 for the next"
               },
               "Award_ID": {
                 "type": "ID",
@@ -1246,7 +1298,7 @@
               "End_Date": {
                 "type": "Date",
                 "required": false,
-                "description": "When the person left the role; null while current"
+                "description": "When the person left the role; null while current. A committee member on leave has the row ended and a new one started on return"
               }
             },
             "constraints": [
@@ -1261,6 +1313,66 @@
                     "Proposal_ID"
                   ]
                 }
+              },
+              {
+                "rule": "When Position_ID is set, Organization_ID and Role_Value_ID equal those of the referenced Position."
+              },
+              {
+                "rule": "Alternate_For_Position_ID is required when Role_Value_ID resolves to Alternate and null otherwise. The referenced Position is at the same Organization_ID as this row."
+              },
+              {
+                "rule": "Alternate_Order is required when Alternate_For_Position_ID is set. Among rows for the same Alternate_For_Position_ID whose Start_Date to End_Date ranges overlap, Alternate_Order is unique."
+              }
+            ]
+          },
+          "Position": {
+            "description": "A standing seat at an organization that exists whoever holds it: a department head, the director of sponsored programs, the authorized organizational representative's seat, or any job someone holds in research administration. A person holds a position through an OrganizationRole row with Position_ID set, so a handoff is one row ending and another starting. HR attributes of a position, such as a position number, FTE, or funding lines, belong to an HR module that extends this table.",
+            "columns": {
+              "Position_ID": {
+                "type": "ID",
+                "primary_key": true,
+                "required": true,
+                "description": "PK"
+              },
+              "Organization_ID": {
+                "type": "ID",
+                "required": true,
+                "references": {
+                  "table": "Organization",
+                  "column": "Organization_ID"
+                },
+                "description": "The organization the position sits at"
+              },
+              "Position_Title": {
+                "type": "MediumName",
+                "required": true,
+                "description": "The position's title, as printed beside its holder's signature on sponsor forms and agreements, for example Director, Office of Sponsored Programs. It can differ from the holder's HR job title. When the title changes, it is edited here, since the position is the same; signed packages keep the title they were signed under",
+                "synonyms": "Title, Signing Title, AOR Title, Position/Title"
+              },
+              "Role_Value_ID": {
+                "type": "ID",
+                "required": true,
+                "references": {
+                  "table": "AllowedValues",
+                  "column": "AllowedValue_ID"
+                },
+                "value_group": "OrganizationRole",
+                "description": "The general role the position fills at its organization, such as Head, Delegate, or Sponsored_Programs_Administrator. Uses the OrganizationRole values"
+              },
+              "Reports_To_Position_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Position",
+                  "column": "Position_ID"
+                },
+                "description": "The position this one answers to. A person's supervisor is whoever holds the position theirs reports to. Optional: an institution without reporting lines leaves it empty and routes by organization heads",
+                "synonyms": "Supervisor, Reports To, Manager"
+              }
+            },
+            "constraints": [
+              {
+                "rule": "The Reports_To_Position_ID chain is acyclic: following it from any row reaches a row whose Reports_To_Position_ID is null."
               }
             ]
           },
@@ -1807,7 +1919,7 @@
                     ]
                   },
                   "Rejected": {
-                    "definition": "Refused inside the institution, by an approval step or by the PI deciding not to submit, or the opportunity closed before it was sent; the proposal does not proceed",
+                    "definition": "Refused inside the institution by an approval step, or stopped by a Discontinue step when the PI decides not to submit or the opportunity closes before it is sent; the proposal does not proceed",
                     "set_by": "Derived from the Approval rows of the current round",
                     "next": []
                   }
@@ -1825,6 +1937,7 @@
                 "allowed_values": [
                   "Unsubmitted",
                   "Signed_Off",
+                  "Submitting",
                   "Submitted",
                   "Received",
                   "Validated",
@@ -1840,26 +1953,33 @@
                     "set_by": "Derived; the system computes it",
                     "next": [
                       "Signed_Off",
-                      "Submitted",
-                      "Failed"
+                      "Submitting"
                     ]
                   },
                   "Signed_Off": {
                     "definition": "The authorized organizational representative signed off on the current package, with any release to submit; it is ready to send",
                     "set_by": "Derived; the system computes it",
                     "next": [
+                      "Submitting",
+                      "Unsubmitted"
+                    ]
+                  },
+                  "Submitting": {
+                    "definition": "The newest attempt was sent to the sponsor's system and no answer has come back. Don't resend until someone confirms with the sponsor's system whether it arrived; it then becomes Submitted or Failed",
+                    "set_by": "Derived; the system computes it",
+                    "next": [
                       "Submitted",
+                      "Received",
                       "Failed",
                       "Unsubmitted"
                     ]
                   },
                   "Submitted": {
-                    "definition": "The newest attempt was sent",
+                    "definition": "The sponsor's system took the newest attempt",
                     "set_by": "Derived; the system computes it",
                     "next": [
                       "Received",
                       "Accepted",
-                      "Failed",
                       "Recalled",
                       "Unsubmitted"
                     ]
@@ -1902,11 +2022,11 @@
                     ]
                   },
                   "Failed": {
-                    "definition": "The attempt did not reach the sponsor's system, so the same package can be resent; its sign-off stands. If the package changes, the status returns to Unsubmitted",
+                    "definition": "The newest attempt did not reach the sponsor's system, so the same package can be resent; its sign-off stands. If the package changes, the status returns to Unsubmitted",
                     "set_by": "Derived; the system computes it",
                     "next": [
                       "Signed_Off",
-                      "Submitted",
+                      "Submitting",
                       "Unsubmitted"
                     ]
                   },
@@ -1928,7 +2048,7 @@
                 },
                 "description": "Where the proposal stands with the sponsor's submission system. Unsubmitted until the current package is signed off, which requires internal approval; Signed_Off once it is ready to send; then the newest SubmissionAttempt's Attempt_Status. Derived",
                 "derived": {
-                  "rule": "Unsubmitted while Internal_Approval_Status is not Approved. When Approved: the Attempt_Status of the newest SubmissionAttempt made since the latest approval that has left Unsubmitted, if it is with the sponsor (Submitted, Received, Validated, or Accepted) or the current package matches its Package_Hash, unless it is Sent_Back and a newer Final_Sign_off is Approved; otherwise Signed_Off when a Final_Sign_off on the current package is Approved, with any Release_to_Submit that follows it; otherwise Unsubmitted.",
+                  "rule": "Unsubmitted while Internal_Approval_Status is not Approved. When Approved: the Attempt_Status of the newest SubmissionAttempt made since the latest approval that has left Unsubmitted, if it is sent and not returned (Submitting, Submitted, Received, Validated, or Accepted) or the current package matches its Package_Hash, unless it is Sent_Back and a newer Final_Sign_off is Approved; otherwise Signed_Off when a Final_Sign_off on the current package is Approved, with any Release_to_Submit that follows it; otherwise Unsubmitted.",
                   "recompute_triggers": "On insert/update of Proposal.Internal_Approval_Status; on insert/update of any SubmissionAttempt or Approval row for the Proposal; when the current package changes."
                 }
               },
@@ -2192,8 +2312,8 @@
               "Submitted_At": {
                 "type": "Timestamp",
                 "required": false,
-                "conditional_required": "Required when Attempt_Status is Submitted, Received, Validated, Invalid, Accepted, Recalled, or Sent_Back",
-                "description": "When the transmission was sent. Required once Attempt_Status is Submitted or later",
+                "conditional_required": "Required when Attempt_Status is any value other than Unsubmitted",
+                "description": "When the transmission was sent. Required once Attempt_Status is Submitting or later",
                 "synonyms": "Submission Timestamp, Sent At"
               },
               "Attempt_Status": {
@@ -2201,6 +2321,7 @@
                 "required": true,
                 "allowed_values": [
                   "Unsubmitted",
+                  "Submitting",
                   "Submitted",
                   "Received",
                   "Validated",
@@ -2215,17 +2336,24 @@
                     "definition": "Assembled but not transmitted. If a newer attempt follows, it stays here as a record of a package that never went out",
                     "set_by": "The submitter",
                     "next": [
+                      "Submitting"
+                    ]
+                  },
+                  "Submitting": {
+                    "definition": "Sent to the sponsor's system and no answer has come back. Don't resend until someone confirms with the sponsor's system whether it arrived",
+                    "set_by": "The submission tooling",
+                    "next": [
                       "Submitted",
+                      "Received",
                       "Failed"
                     ]
                   },
                   "Submitted": {
-                    "definition": "Sent to the sponsor's system",
+                    "definition": "The sponsor's system took the package",
                     "set_by": "The submission tooling",
                     "next": [
                       "Received",
                       "Accepted",
-                      "Failed",
                       "Recalled"
                     ]
                   },
@@ -2262,7 +2390,7 @@
                     ]
                   },
                   "Failed": {
-                    "definition": "The attempt did not reach the sponsor's system, so the same package can be resent; terminal for this attempt",
+                    "definition": "Confirmed not to have reached the sponsor's system, so the same package can be resent in a new attempt; terminal for this attempt",
                     "set_by": "The submission tooling",
                     "next": []
                   },
@@ -2277,7 +2405,7 @@
                     "next": []
                   }
                 },
-                "description": "The attempt's state as reported by the submission tooling or the sponsor's system. Unsubmitted while assembled but not transmitted; Submitted once sent; Received when the sponsor's system acknowledged it; Validated or Invalid on the sponsor's checks; Accepted when the sponsor took it in for consideration; Failed when it did not reach the sponsor's system; Recalled when it was pulled back to be corrected and resent; Sent_Back when it came back before the sponsor considered it",
+                "description": "The attempt's state as reported by the submission tooling or the sponsor's system. Unsubmitted while assembled but not transmitted; Submitting once sent and before any answer; Submitted when the sponsor's system took it; Received when the sponsor's system acknowledged it; Validated or Invalid on the sponsor's checks; Accepted when the sponsor took it in for consideration; Failed when it did not reach the sponsor's system; Recalled when it was pulled back to be corrected and resent; Sent_Back when it came back before the sponsor considered it",
                 "synonyms": "Grants.gov Status, Portal Status"
               },
               "Tracking_Identifier": {
@@ -2315,17 +2443,20 @@
                 }
               },
               {
-                "rule": "Submitted_At is required when Attempt_Status is Submitted, Received, Validated, Invalid, Accepted, Recalled, or Sent_Back.",
+                "rule": "Submitted_At is required when Attempt_Status is any value other than Unsubmitted.",
                 "structured": {
                   "type": "conditional_required",
                   "condition_column": "Attempt_Status",
                   "condition_values": [
+                    "Submitting",
                     "Submitted",
                     "Received",
                     "Validated",
                     "Invalid",
                     "Accepted",
-                    "Recalled"
+                    "Failed",
+                    "Recalled",
+                    "Sent_Back"
                   ],
                   "required_columns": [
                     "Submitted_At"
@@ -2342,10 +2473,89 @@
                 "rule": "A SubmissionAttempt is created only while the Proposal's Internal_Approval_Status is Approved and, when its chain has a Final_Sign_off, the current package is signed off. Earlier attempts stay as history if the proposal later leaves Approved."
               },
               {
+                "rule": "No new SubmissionAttempt is created for a Proposal while one of its attempts is Submitting. Someone first confirms with the sponsor's system whether it arrived, and the attempt becomes Submitted, Received, or Failed."
+              },
+              {
                 "rule": "An attempt becomes Recalled only while the Proposal's Decision_Status is Unrequested or Pending."
               },
               {
                 "rule": "An attempt moves from Accepted to Sent_Back only while the Proposal's Decision_Status is Pending."
+              }
+            ]
+          },
+          "Team": {
+            "description": "A part of one proposal, and of the award it becomes, that the sponsor treats as its own unit, with its own lead, people, and budget: the overall project, an administrative core, a core, or a research project in a center or program project grant. It is not a separate award. Rows exist only when the sponsor recognizes parts; a single-project proposal has none. The award reaches its teams through Award.Proposal_ID.",
+            "columns": {
+              "Team_ID": {
+                "type": "ID",
+                "primary_key": true,
+                "required": true,
+                "description": "PK"
+              },
+              "Proposal_ID": {
+                "type": "ID",
+                "required": true,
+                "references": {
+                  "table": "Proposal",
+                  "column": "Proposal_ID"
+                },
+                "description": "The proposal the team is part of. Anchored like TeamRole and Budget, so the award reaches it through Award.Proposal_ID"
+              },
+              "Parent_Team_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Team",
+                  "column": "Team_ID"
+                },
+                "description": "The team this one sits under, such as a project under the overall team. Null at the top"
+              },
+              "Team_Type_Value_ID": {
+                "type": "ID",
+                "required": true,
+                "references": {
+                  "table": "AllowedValues",
+                  "column": "AllowedValue_ID"
+                },
+                "value_group": "TeamType",
+                "recommended_values": [
+                  "Overall",
+                  "Administrative_Core",
+                  "Core",
+                  "Project",
+                  "Other"
+                ],
+                "description": "What kind of part the sponsor treats it as. Sponsors use different words, so institutions map theirs through Canonical_Value_Code"
+              },
+              "Team_Name": {
+                "type": "MediumName",
+                "required": true,
+                "description": "The team's name, for example Core B: Biostatistics"
+              },
+              "Sponsor_Team_Identifier": {
+                "type": "ShortCode",
+                "required": false,
+                "description": "The sponsor's identifier for the team, such as an NIH sub-project number",
+                "synonyms": "Sub-Project ID, Component ID"
+              },
+              "Organization_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Organization",
+                  "column": "Organization_ID"
+                },
+                "description": "The standing organization a core is, when it exists apart from this proposal. Its lead is then the holder of the organization's Head position, so the team has no Team_Lead TeamRole. Null for a team that exists only for this proposal"
+              },
+              "Is_Funded": {
+                "type": "Boolean",
+                "required": false,
+                "description": "Whether the sponsor funded this team. Null until the decision; false when the sponsor funded the award without it"
+              }
+            },
+            "constraints": [
+              {
+                "rule": "Parent_Team_ID, when set, references a Team with the same Proposal_ID, and the Parent_Team_ID chain is acyclic."
               }
             ]
           },
@@ -4617,7 +4827,7 @@
         "story": "We commit and certify effort on funded work",
         "tables": {
           "TeamRole": {
-            "description": "A person's role on a proposal and, once funded, on the award or subaward, with effort allocation, date range, and credit attribution. Anchored like Budget: Proposal_ID is always set; Award_ID or Subaward_ID is set once the proposal is funded. On award creation the proposal-stage rows are copied as new rows that carry the agreement and point back through Previous_TeamRole_ID; the proposal-stage rows remain as the record of the proposed team. Limited to team staffing roles.",
+            "description": "A person's role on a proposal and, once funded, on the award or subaward, on the whole proposal or on one of its teams, with effort allocation, date range, and credit attribution. Anchored like Budget: Proposal_ID is always set; Award_ID or Subaward_ID is set once the proposal is funded. On award creation the proposal-stage rows are copied as new rows that carry the agreement and point back through Previous_TeamRole_ID; the proposal-stage rows remain as the record of the proposed team. Limited to team staffing roles.",
             "authoritative_source_note": "TeamRole.FTE_Percent is the authoritative committed-effort figure for an Award. The Effort table carries per-period, per-stage detail and is authoritative for actual effort questions (Charged, Certified).",
             "columns": {
               "TeamRole_ID": {
@@ -4669,6 +4879,15 @@
                 ],
                 "description": "The Subaward the role is on once the proposal is funded. At most one of Award_ID or Subaward_ID is non-null; both null while the row is proposal-stage"
               },
+              "Team_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Team",
+                  "column": "Team_ID"
+                },
+                "description": "The team the role is on, when the proposal has teams. Null means the whole proposal"
+              },
               "Previous_TeamRole_ID": {
                 "type": "ID",
                 "required": false,
@@ -4695,9 +4914,10 @@
                   "Cohort_Participant",
                   "Coach",
                   "Mentor",
-                  "Trainee"
+                  "Trainee",
+                  "Team_Lead"
                 ],
-                "description": "The person's role on the agreement",
+                "description": "The person's role on the agreement. Team_Lead leads one team and is set with Team_ID",
                 "synonyms": "Role, Position, Investigator Role, Personnel Role"
               },
               "Coach_Personnel_ID": {
@@ -4819,6 +5039,12 @@
                   "active_filter": "Is_Active = true AND Role_Value_ID resolves to Multi_PI AND Start_Date <= D AND (End_Date IS NULL OR End_Date >= D)",
                   "for_every": "date D"
                 }
+              },
+              {
+                "rule": "Team_ID, when set, references a Team with the same Proposal_ID."
+              },
+              {
+                "rule": "A row whose Role_Value_ID resolves to Team_Lead has Team_ID set, and that Team has no Organization_ID."
               }
             ]
           },
@@ -5004,6 +5230,11 @@
                 "conditional_required": "Required when Lifecycle_Stage = 'Certified'. Recorded verbatim because the legal force of effort certification depends on what the certifier saw and accepted.",
                 "description": "The legal attestation text the certifier accepted. Required when Lifecycle_Stage = 'Certified'. Recorded verbatim because the legal force of effort certification depends on what the certifier saw and accepted",
                 "synonyms": "Cert Statement, Certification Language"
+              },
+              "Certification_Statement_Version": {
+                "type": "ShortCode",
+                "required": false,
+                "description": "The institution's version of the statement template the text came from, so certifications under older wording can be found without comparing texts"
               },
               "Certification_Signature_Reference": {
                 "type": "URL",
@@ -5194,6 +5425,15 @@
                 "conditional_required": "Exactly one of Award_ID or Subaward_ID non-null when Lifecycle_Stage is Approved, Current, or Actual",
                 "description": "The Subaward this budget belongs to at post-award stages. Exactly one of Award_ID or Subaward_ID is non-null when Lifecycle_Stage is Approved, Current, or Actual; both null at Proposed."
               },
+              "Team_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Team",
+                  "column": "Team_ID"
+                },
+                "description": "The team this line belongs to, when the sponsor asks for the budget by team. Null for a budget of the whole proposal"
+              },
               "Period_Start_Date": {
                 "type": "Date",
                 "required": true,
@@ -5260,15 +5500,19 @@
                 "rule": "Proposal_ID is required at every Lifecycle_Stage; exactly one of Award_ID or Subaward_ID is non-null when Lifecycle_Stage is Approved, Current, or Actual."
               },
               {
+                "rule": "Team_ID, when set, references a Team with the same Proposal_ID."
+              },
+              {
                 "rule": "Mode-specific required columns: Module_Count and Module_Size_Amount when Budget_Mode = 'Modular'; Budget_Category_ID and Amount when Budget_Mode = 'Itemized'."
               },
               {
-                "rule": "At most one row per (Proposal_ID, post-award anchor, Lifecycle_Stage, Period_Start_Date, Version_Number, Budget_Category_ID). For the uniqueness key, null Budget_Category_ID values are treated as a single distinct value.",
+                "rule": "At most one row per (Proposal_ID, post-award anchor, Team_ID, Lifecycle_Stage, Period_Start_Date, Version_Number, Budget_Category_ID). For the uniqueness key, null Team_ID and Budget_Category_ID values are each treated as a single distinct value.",
                 "structured": {
                   "type": "unique_scope",
                   "columns": [
                     "Proposal_ID",
                     "COALESCE(Award_ID, Subaward_ID)",
+                    "COALESCE(Team_ID, '__NULL__')",
                     "Lifecycle_Stage",
                     "Period_Start_Date",
                     "Version_Number",
@@ -7403,7 +7647,7 @@
           },
           {
             "name": "Committee membership vs ProtocolRole",
-            "description": "Membership on a reviewing committee (the IRB board, the IACUC committee) is an OrganizationRole row on the committee Organization with Role_Value_ID resolving to Member, Chair, etc. Personnel on a submitted protocol (the PI's study team, coordinators, lab manager) are ProtocolRole rows on the ComplianceRequirement. The same person may appear in both contexts."
+            "description": "Membership on a reviewing committee (the IRB board, the IACUC committee) is an OrganizationRole row on the committee Organization with Role_Value_ID resolving to Member, Head, etc. Personnel on a submitted protocol (the PI's study team, coordinators, lab manager) are ProtocolRole rows on the ComplianceRequirement. The same person may appear in both contexts."
           },
           {
             "name": "Recurring compliance renewals",
@@ -8502,7 +8746,7 @@
             }
           },
           "Approval": {
-            "description": "One step in an approval chain on a record: who was asked to decide what, in which block and round, and what they decided. Each step names what is decided (its step type), never only the office. Steps sharing an order number form a block and run in parallel; a block waits on the previous one. A return reruns the affected steps as new rows in the next round. A sign-off records the hash of the package it approved and is Voided when that package changes. Replaces the former ProposalApproval and serves any record that is routed for approval.",
+            "description": "One step in an approval chain on a record: who was asked to decide what, in which block and round, and what they decided. Each step names what is decided (its step type), never only the office. Steps sharing an order number form a block and run in parallel; a block waits on the previous one. A return reruns the affected steps as new rows in the next round. A sign-off records the hash of the package it approved and is Voided when that package changes. Serves any record that is routed for approval.",
             "columns": {
               "Approval_ID": {
                 "type": "ID",
@@ -8548,80 +8792,55 @@
                 "required": true,
                 "description": "The row in the table named by Related_Entity_Type"
               },
-              "Step_Type_Value_ID": {
-                "type": "ID",
+              "Step_Type": {
+                "type": "Status",
                 "required": true,
+                "allowed_values": [
+                  "Review",
+                  "Key_Person_Certification",
+                  "Final_Sign_off",
+                  "Release_to_Submit",
+                  "Discontinue"
+                ],
+                "value_definitions": {
+                  "Review": {
+                    "definition": "Part of the institution decides whether to support the record. Which part reviews, and what it looks at, is recorded on the row: Reviewing_Position_ID, or Approval_Role_Value_ID with Reviewing_Organization_ID, and an optional Review_Topic_Value_ID"
+                  },
+                  "Key_Person_Certification": {
+                    "definition": "A key person on the record certifies statements about themselves and their own part in the work. Only that person can give it, and it is never bypassed. What they certify is set by the sponsor and the institution"
+                  },
+                  "Final_Sign_off": {
+                    "definition": "The authorized organizational representative's approval of an assembled package, binding the institution. Records the package hash and is Voided when the package changes"
+                  },
+                  "Release_to_Submit": {
+                    "definition": "Releases a signed package to a named person, who may then transmit it"
+                  },
+                  "Discontinue": {
+                    "definition": "Stops the record from going forward, outside the normal chain: the PI decides not to submit, the deadline passes, or the request is no longer needed. Recorded as Rejected, at any time, with the reason in Notes"
+                  }
+                },
+                "description": "What is decided at this step. A fixed list, because each value carries its own rules; the variety between institutions is in who reviews and on what topic",
+                "synonyms": "Review Step, Routing Step, Sign-off Type"
+              },
+              "Reviewing_Position_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Position",
+                  "column": "Position_ID"
+                },
+                "description": "For a Review that goes to a seat: the position whose holder decides, such as the dean of Engineering. A Review names either this or Approval_Role_Value_ID with Reviewing_Organization_ID"
+              },
+              "Approval_Role_Value_ID": {
+                "type": "ID",
+                "required": false,
                 "references": {
                   "table": "AllowedValues",
                   "column": "AllowedValue_ID"
                 },
-                "value_group": "ApprovalStepType",
-                "recommended_values": [
-                  "Budget_Review",
-                  "Compliance_Review",
-                  "Supplementary_Review",
-                  "PI_Certification",
-                  "Co_PI_Certification",
-                  "Department_Review",
-                  "College_Review",
-                  "Pre_Award_Review",
-                  "Final_Sign_off",
-                  "Release_to_Submit",
-                  "Post_Award_Review",
-                  "Other"
-                ],
-                "description": "What is decided at this step. Final_Sign_off is the authorized organizational representative's approval of an assembled package; Release_to_Submit releases a signed package to a named person to transmit",
-                "synonyms": "Review Step, Routing Step, Sign-off Type"
-              },
-              "Approval_Role": {
-                "type": "Status",
-                "required": true,
-                "allowed_values": [
-                  "PI",
-                  "Co_Investigator",
-                  "Department_Chair",
-                  "College_Dean",
-                  "Center_Director",
-                  "OSP_Pre_Award",
-                  "Compliance_Office",
-                  "VPR",
-                  "Authorized_Organizational_Representative",
-                  "Other"
-                ],
-                "value_definitions": {
-                  "PI": {
-                    "definition": "The principal investigator"
-                  },
-                  "Co_Investigator": {
-                    "definition": "A co-investigator"
-                  },
-                  "Department_Chair": {
-                    "definition": "The chair of a department on the team"
-                  },
-                  "College_Dean": {
-                    "definition": "The dean of a college on the team"
-                  },
-                  "Center_Director": {
-                    "definition": "The director of a center on the team"
-                  },
-                  "OSP_Pre_Award": {
-                    "definition": "The sponsored programs office's pre-award review"
-                  },
-                  "Compliance_Office": {
-                    "definition": "A compliance office review"
-                  },
-                  "VPR": {
-                    "definition": "The vice president for research or delegate"
-                  },
-                  "Authorized_Organizational_Representative": {
-                    "definition": "The authorized organizational representative's sign-off, the act that binds the institution to the submission"
-                  },
-                  "Other": {
-                    "definition": "A role not listed"
-                  }
-                },
-                "description": "The institutional role that performs this step. Type says what is decided; role says who decides it",
-                "synonyms": "Approver Role, Signatory"
+                "value_group": "OrganizationRole",
+                "description": "For a Review that goes to a role: the role a person must hold at Reviewing_Organization_ID to act, such as Head or Sponsored_Programs_Administrator. Uses the OrganizationRole values. Null on steps other than Review",
+                "synonyms": "Approver Role, Signer Role, Routing Role"
               },
               "Reviewing_Organization_ID": {
                 "type": "ID",
@@ -8630,7 +8849,7 @@
                   "table": "Organization",
                   "column": "Organization_ID"
                 },
-                "description": "The unit performing the step: the department for a Department_Review, the college for a College_Review. A proposal with a team across units carries one such step per unit"
+                "description": "For a Review that goes to a role: the part of the institution reviewing, such as a department, college, or office. A proposal with a team across organizations carries one Review per organization. Null on steps other than Review"
               },
               "Review_Topic_Value_ID": {
                 "type": "ID",
@@ -8641,6 +8860,7 @@
                 },
                 "value_group": "ReviewTopic",
                 "recommended_values": [
+                  "Budget",
                   "Export_Control",
                   "Cost_Share",
                   "Indirect_Rate_Waiver",
@@ -8652,8 +8872,7 @@
                   "Subrecipient",
                   "Other"
                 ],
-                "conditional_required": "Required when Step_Type resolves to Supplementary_Review",
-                "description": "The topic of a Supplementary_Review: one step per topic that applies"
+                "description": "What a Review looks at, when it looks at one topic: one step per topic that applies. Optional on any Review; null on other steps"
               },
               "Approval_Step_Order": {
                 "type": "Count",
@@ -8674,8 +8893,14 @@
                   "table": "Personnel",
                   "column": "Personnel_ID"
                 },
-                "description": "The person expected to act. A label for the queue, not a gate: anyone holding the step's role for the reviewing unit may act",
+                "description": "The person expected to act. A label for the queue, not a gate: anyone holding the step's position, or its role at the reviewing organization, may act, and an alternate may act on behalf of the position's holder",
                 "synonyms": "Assigned Reviewer, Expected Approver"
+              },
+              "Assigned_At": {
+                "type": "Timestamp",
+                "required": false,
+                "description": "When the step was placed with Assigned_Personnel_ID, or most recently reassigned",
+                "synonyms": "Routed At, Queued At"
               },
               "Approver_Personnel_ID": {
                 "type": "ID",
@@ -8685,8 +8910,18 @@
                   "column": "Personnel_ID"
                 },
                 "conditional_required": "Required when Approval_Status is Approved, Rejected, Bypassed, or Returned_for_Revision",
-                "description": "Who acted. Null while Pending; the administrator for a Bypassed step",
+                "description": "Who acted. Null while Pending. For a Bypassed step, the person who bypassed it; when someone acts on behalf of another, the person who acted",
                 "synonyms": "Approver, Signer"
+              },
+              "On_Behalf_Of_Personnel_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Personnel",
+                  "column": "Personnel_ID"
+                },
+                "description": "The person whose decision this was, when someone else acted on the step: the position holder an alternate stood in for, or a key person whose certification staff recorded from a decision made outside the system. Null when the approver acted in their own name, as a delegate does",
+                "synonyms": "Signed For, Proxy For"
               },
               "Delegate_Personnel_ID": {
                 "type": "ID",
@@ -8695,7 +8930,7 @@
                   "table": "Personnel",
                   "column": "Personnel_ID"
                 },
-                "conditional_required": "Required when Step_Type resolves to Release_to_Submit and Approval_Status is Approved",
+                "conditional_required": "Required when Step_Type is Release_to_Submit and Approval_Status is Approved",
                 "description": "For Release_to_Submit: the person the signed package was released to, who may then transmit it"
               },
               "Approval_Status": {
@@ -8729,13 +8964,13 @@
                     ]
                   },
                   "Rejected": {
-                    "definition": "The approver refused; the record does not proceed",
+                    "definition": "The approver refused, or a Discontinue stopped the record; the record does not proceed",
                     "set_by": "The approver",
                     "next": []
                   },
                   "Bypassed": {
-                    "definition": "Skipped by an administrator with authority to do so; the administrator is the approver and every bypass is logged",
-                    "set_by": "A system administrator",
+                    "definition": "A Review skipped without the reviewer's decision, by someone the institution authorizes to do so, with the reason in Notes. Only Reviews can be bypassed; if the reviewer decided outside the system, the step is Approved on their behalf instead",
+                    "set_by": "A person the institution authorizes to bypass reviews",
                     "next": [
                       "Voided"
                     ]
@@ -8756,24 +8991,36 @@
               "Signed_Package_Hash": {
                 "type": "Hash",
                 "required": false,
-                "conditional_required": "Required when Step_Type resolves to Final_Sign_off and Approval_Status is Approved",
+                "conditional_required": "Required when Step_Type is Final_Sign_off and Approval_Status is Approved",
                 "description": "SHA-256 of the assembled package the sign-off approved, the same convention as Document.File_Hash. A Final_Sign_off is Voided when the current package hash no longer matches"
               },
-              "Action_Date": {
-                "type": "Date",
+              "Action_At": {
+                "type": "Timestamp",
                 "required": false,
                 "conditional_required": "Required when Approval_Status is not Pending",
                 "description": "When the step was acted on"
               },
+              "Certification_Statement_Text": {
+                "type": "LongText",
+                "required": false,
+                "conditional_required": "Required when Step_Type is Key_Person_Certification and Approval_Status is Approved",
+                "description": "The statement the person accepted, in full, as shown. Recorded verbatim, because what they agreed to depends on what they saw. Optional on other steps that showed one, such as a Final_Sign_off",
+                "synonyms": "Attestation, Certification Language"
+              },
+              "Certification_Statement_Version": {
+                "type": "ShortCode",
+                "required": false,
+                "description": "The institution's version of the statement template the text came from, so signatures under older wording can be found without comparing texts"
+              },
               "Notes": {
                 "type": "LongText",
                 "required": false,
-                "description": "The approver's note: conditions, the reason for a return or rejection"
+                "description": "The approver's note: conditions, the reason for a return or rejection. Required for a Bypassed step and for a Discontinue"
               }
             },
             "constraints": [
               {
-                "rule": "Approver_Personnel_ID and Action_Date are required when Approval_Status is Approved, Rejected, Bypassed, or Returned_for_Revision.",
+                "rule": "Approver_Personnel_ID and Action_At are required when Approval_Status is Approved, Rejected, Bypassed, or Returned_for_Revision.",
                 "structured": {
                   "type": "conditional_required",
                   "condition_column": "Approval_Status",
@@ -8785,18 +9032,40 @@
                   ],
                   "required_columns": [
                     "Approver_Personnel_ID",
-                    "Action_Date"
+                    "Action_At"
                   ]
                 }
               },
               {
-                "rule": "Review_Topic_Value_ID is required when Step_Type resolves to Supplementary_Review."
+                "rule": "A Review names exactly one of Reviewing_Position_ID, or Approval_Role_Value_ID together with Reviewing_Organization_ID. On every other Step_Type, Reviewing_Position_ID, Approval_Role_Value_ID, Reviewing_Organization_ID, and Review_Topic_Value_ID are null."
               },
               {
-                "rule": "Signed_Package_Hash is required when Step_Type resolves to Final_Sign_off and Approval_Status is Approved."
+                "rule": "Key_Person_Certification: the person whose certification it is (On_Behalf_Of_Personnel_ID when set, otherwise Approver_Personnel_ID) holds an active TeamRole with Is_Key_Personnel true on the record, or on the Award or Subaward the record belongs to. The step is never Bypassed. Certification_Statement_Text is required when it is Approved. When On_Behalf_Of_Personnel_ID is set, a Document recording that person's decision is attached to the Approval."
               },
               {
-                "rule": "Delegate_Personnel_ID is required when Step_Type resolves to Release_to_Submit and Approval_Status is Approved."
+                "rule": "On a Review, On_Behalf_Of_Personnel_ID is set only when an alternate acts: the person named holds the position the step goes to, and Approver_Personnel_ID holds an active OrganizationRole whose Alternate_For_Position_ID is that position."
+              },
+              {
+                "rule": "Approval_Status is Bypassed only when Step_Type is Review, and Notes is required when it is Bypassed.",
+                "structured": {
+                  "type": "conditional_required",
+                  "condition_column": "Approval_Status",
+                  "condition_values": [
+                    "Bypassed"
+                  ],
+                  "required_columns": [
+                    "Notes"
+                  ]
+                }
+              },
+              {
+                "rule": "A Discontinue is recorded only with Approval_Status Rejected, and Notes is required. It may be recorded at any time, including while the record is Draft or after approval, and the blocks rule does not hold it."
+              },
+              {
+                "rule": "Signed_Package_Hash is required when Step_Type is Final_Sign_off and Approval_Status is Approved."
+              },
+              {
+                "rule": "Delegate_Personnel_ID is required when Step_Type is Release_to_Submit and Approval_Status is Approved."
               },
               {
                 "rule": "Blocks: within one (Related_Entity_Type, Related_Entity_ID, Approval_Round), no row leaves Pending while a row with a lower Approval_Step_Order is Pending."
@@ -8971,12 +9240,14 @@
             "name": "Approval chains",
             "description": "How a record is routed for approval, on any record type Approval attaches to.",
             "rules": [
-              "Each step names what is decided (Step_Type) and who decides it (Approval_Role). An institution's chain is a row template the application applies at routing time; the order of blocks is institutional configuration, not the standard's.",
-              "A Department_Review is one row per department represented on the team, a College_Review one per college; Reviewing_Organization_ID names the unit. A Supplementary_Review is one row per topic that applies.",
+              "Each step names what is decided (Step_Type) and who decides it: on a Review, a Position or a role at an organization. A Key_Person_Certification is decided by the key person, and a Final_Sign_off by the authorized organizational representative. An institution's chain is a row template the application applies at routing time; the order of blocks is institutional configuration, not the standard's.",
+              "A Review by each organization on the team is one row per organization, with Reviewing_Organization_ID naming it. A Review on one topic, such as cost share or export control, is one row per topic that applies.",
               "Rows sharing Approval_Step_Order form a block and run in parallel. A block waits on the previous one.",
               "A return does not reopen rows: the rerun steps are new rows in the next Approval_Round.",
               "Final_Sign_off is the authorized organizational representative's approval of an assembled package and records its hash. Release_to_Submit releases the signed package to a named person. Any change to the package voids both. Transmitting the package is a SubmissionAttempt, not an approval.",
-              "Internal routing of a Modification request is Approval rows on the Modification; Modification.Approval_Status remains the sponsor's decision. Automated pre-submission checks are not approvals and do not get rows."
+              "Internal routing of a Modification request is Approval rows on the Modification; Modification.Approval_Status remains the sponsor's decision. Automated pre-submission checks are not approvals and do not get rows.",
+              "A delegate acts in their own name. An alternate acts on behalf of the position's holder, and the step names both people. A Bypassed Review went ahead without the reviewer's decision; a Review the reviewer decided outside the system is Approved on their behalf instead.",
+              "When a step opened is worked out, not stored: for the first block of a round, when the round was routed; for a later block, the latest Action_At in the blocks before it."
             ]
           }
         ],
@@ -10861,16 +11132,13 @@
         },
         "records_targets": [
           "Committee",
-          "CommitteeMember",
           "Meeting"
         ],
-        "allowed_value_groups": [
-          "CommitteeMemberRole"
-        ],
-        "notes": "Convened-body infrastructure reused by any capability that needs committees: compliance review, COI deliberation, internal-award panels. Regime-specific member classifications (e.g. PHS Policy IV.A.3 scientist / nonscientist / unaffiliated flags) attach as core Classification rows rather than columns, keeping CommitteeMember generic. Quorum logic is application code: the data records Quorum_Required and attendance; the application computes whether the meeting is quorate.",
+        "allowed_value_groups": [],
+        "notes": "Convened-body infrastructure reused by any capability that needs committees: compliance review, COI deliberation, internal-award panels. A committee is an Organization with the Committee capability; Committee extends that Organization with what convening needs. Its members are core OrganizationRole rows at the committee's Organization, and seats can be Positions, with alternates named through Alternate_For_Position_ID. A member on leave has their role row ended and a new one started on return. Regime-specific member classifications (e.g. PHS Policy IV.A.3 scientist / nonscientist / unaffiliated flags) attach as core Classification rows rather than columns, keeping OrganizationRole generic. Quorum logic is application code: the data records Quorum_Required and attendance; the application computes whether the meeting is quorate.",
         "tables": {
           "Committee": {
-            "description": "A convened body: an IACUC, an IRB, an IBC, a COI committee, a research-security review board, an internal-award review panel.",
+            "description": "A convened body: an IACUC, an IRB, an IBC, a COI committee, a research-security review board, an internal-award review panel. One-to-one with the committee's own Organization, adding what convening needs. Whether the committee is convening is its Committee capability's Capability_Status, where Terminated means disbanded.",
             "columns": {
               "Committee_ID": {
                 "type": "ID",
@@ -10878,15 +11146,10 @@
                 "description": "PK",
                 "primary_key": true
               },
-              "Committee_Name": {
-                "type": "MediumName",
-                "required": true,
-                "description": "Human-readable name"
-              },
               "Organization_ID": {
                 "type": "ID",
                 "required": true,
-                "description": "The institution or unit that convenes this committee",
+                "description": "The committee's own Organization, which holds its name, its Committee capability and status, and its members as OrganizationRole rows. The body that convenes the committee is that Organization's parent. Unique: one Committee row per Organization",
                 "references": {
                   "table": "Organization",
                   "column": "Organization_ID"
@@ -10942,130 +11205,22 @@
                 "type": "Date",
                 "required": false,
                 "description": "When the committee was established"
-              },
-              "Committee_Status": {
-                "type": "Status",
-                "required": true,
-                "allowed_values": [
-                  "Active",
-                  "Suspended",
-                  "Disbanded"
-                ],
-                "value_definitions": {
-                  "Active": {
-                    "definition": "Convening and acting",
-                    "set_by": "The institution",
-                    "next": [
-                      "Suspended",
-                      "Disbanded"
-                    ]
-                  },
-                  "Suspended": {
-                    "definition": "Not convening for a period",
-                    "set_by": "The institution",
-                    "next": [
-                      "Active",
-                      "Disbanded"
-                    ]
-                  },
-                  "Disbanded": {
-                    "definition": "Dissolved; terminal",
-                    "set_by": "The institution",
-                    "next": []
-                  }
-                },
-                "description": "Whether the committee is convening"
               }
-            }
-          },
-          "CommitteeMember": {
-            "description": "A person serving on a Committee with a role and appointment term.",
-            "columns": {
-              "CommitteeMember_ID": {
-                "type": "ID",
-                "required": true,
-                "description": "PK",
-                "primary_key": true
-              },
-              "Committee_ID": {
-                "type": "ID",
-                "required": true,
-                "description": "The committee",
-                "references": {
-                  "table": "Committee",
-                  "column": "Committee_ID"
+            },
+            "constraints": [
+              {
+                "rule": "Organization_ID is unique: one Committee row per Organization.",
+                "structured": {
+                  "type": "unique_scope",
+                  "columns": [
+                    "Organization_ID"
+                  ]
                 }
               },
-              "Personnel_ID": {
-                "type": "ID",
-                "required": true,
-                "description": "The person",
-                "references": {
-                  "table": "Personnel",
-                  "column": "Personnel_ID"
-                }
-              },
-              "Role_Value_ID": {
-                "type": "ID",
-                "required": true,
-                "value_group": "CommitteeMemberRole",
-                "recommended_values": [
-                  "Chair",
-                  "Vice_Chair",
-                  "Member",
-                  "Ex_Officio_Member",
-                  "Observer"
-                ],
-                "description": "The member's role on the committee",
-                "references": {
-                  "table": "AllowedValues",
-                  "column": "AllowedValue_ID"
-                }
-              },
-              "Appointment_Term_Start": {
-                "type": "Date",
-                "required": true,
-                "description": "Start of the member's appointment term"
-              },
-              "Appointment_Term_End": {
-                "type": "Date",
-                "required": false,
-                "description": "Null for indefinite appointments"
-              },
-              "Member_Status": {
-                "type": "Status",
-                "required": true,
-                "allowed_values": [
-                  "Active",
-                  "On_Leave",
-                  "Terminated"
-                ],
-                "value_definitions": {
-                  "Active": {
-                    "definition": "Serving",
-                    "set_by": "The committee or its coordinator",
-                    "next": [
-                      "On_Leave",
-                      "Terminated"
-                    ]
-                  },
-                  "On_Leave": {
-                    "definition": "Temporarily not serving; does not count toward quorum",
-                    "set_by": "The committee or its coordinator",
-                    "next": [
-                      "Active",
-                      "Terminated"
-                    ]
-                  },
-                  "Terminated": {
-                    "definition": "No longer a member; terminal",
-                    "set_by": "The committee or its coordinator",
-                    "next": []
-                  }
-                },
-                "description": "Whether the member is serving"
+              {
+                "rule": "The referenced Organization has Organization_Type Committee and an OrganizationCapability row whose Capability_Value_ID resolves to Committee."
               }
-            }
+            ]
           },
           "Meeting": {
             "description": "A convened meeting of a Committee with quorum tracking and minutes.",
@@ -11206,7 +11361,7 @@
             ]
           },
           "MeetingAttendance": {
-            "description": "Per-member attendance for a Meeting, with arrival and departure for quorum verification. Unique per (Meeting_ID, CommitteeMember_ID).",
+            "description": "Per-member attendance for a Meeting, with arrival and departure for quorum verification. Unique per (Meeting_ID, OrganizationRole_ID).",
             "columns": {
               "MeetingAttendance_ID": {
                 "type": "ID",
@@ -11223,14 +11378,14 @@
                   "column": "Meeting_ID"
                 }
               },
-              "CommitteeMember_ID": {
+              "OrganizationRole_ID": {
                 "type": "ID",
                 "required": true,
-                "description": "The committee member",
                 "references": {
-                  "table": "CommitteeMember",
-                  "column": "CommitteeMember_ID"
-                }
+                  "table": "OrganizationRole",
+                  "column": "OrganizationRole_ID"
+                },
+                "description": "The member: their role row at the committee's Organization"
               },
               "Attendance_Status": {
                 "type": "Status",
@@ -11270,14 +11425,17 @@
             },
             "constraints": [
               {
-                "rule": "One attendance row per member per meeting: (Meeting_ID, CommitteeMember_ID) is unique.",
+                "rule": "One attendance row per member per meeting: (Meeting_ID, OrganizationRole_ID) is unique.",
                 "structured": {
                   "type": "unique_scope",
                   "columns": [
                     "Meeting_ID",
-                    "CommitteeMember_ID"
+                    "OrganizationRole_ID"
                   ]
                 }
+              },
+              {
+                "rule": "The OrganizationRole's Organization_ID is the Organization of the Meeting's Committee."
               }
             ]
           }
@@ -11402,7 +11560,7 @@
             ]
           },
           "MemberRecusal": {
-            "description": "A CommitteeMember recused from review of a specific Protocol, permanently or for one meeting.",
+            "description": "A committee member recused from review of a specific Protocol, permanently or for one meeting.",
             "columns": {
               "MemberRecusal_ID": {
                 "type": "ID",
@@ -11410,14 +11568,14 @@
                 "description": "PK",
                 "primary_key": true
               },
-              "CommitteeMember_ID": {
+              "OrganizationRole_ID": {
                 "type": "ID",
                 "required": true,
-                "description": "The committee member",
                 "references": {
-                  "table": "CommitteeMember",
-                  "column": "CommitteeMember_ID"
-                }
+                  "table": "OrganizationRole",
+                  "column": "OrganizationRole_ID"
+                },
+                "description": "The member: their role row at the committee's Organization"
               },
               "Protocol_ID": {
                 "type": "ID",
@@ -11466,6 +11624,9 @@
                     "Meeting_ID"
                   ]
                 }
+              },
+              {
+                "rule": "The OrganizationRole is at the Organization of a Committee."
               }
             ]
           }

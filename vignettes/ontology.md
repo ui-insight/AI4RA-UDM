@@ -138,6 +138,9 @@ Several tables reference themselves to model hierarchies via a `Parent_TableName
 - `Account.Parent_Account_Code` — chart-of-accounts hierarchy
 - `Award.Parent_Award_ID` — incremental segments under one prime award
 - `Subaward.Parent_Subaward_ID` — cascading or amended subawards under one prime
+- `Team.Parent_Team_ID`: a team within a proposal, such as a project under the overall team
+
+A reporting line between positions uses `Position.Reports_To_Position_ID`, since people report along lines that can differ from how organizations nest.
 
 Chains to an earlier row of the same table use `Previous_TableName_ID` instead, and are not hierarchies: `Previous_Budget_ID`, `Previous_Effort_ID`, `Previous_CostShare_ID`, `Previous_Payment_ID` (lifecycle stages), `Previous_ComplianceRequirement_ID` (renewal cycle), `Previous_Document_ID` (version), `Previous_Proposal_ID` and `Previous_Award_ID` (lineage).
 - `Budget.Previous_Budget_ID`, `Effort.Previous_Effort_ID`, `CostShare.Previous_CostShare_ID`, `Payment.Previous_Payment_ID` — Lifecycle_Stage chain (see below)
@@ -253,8 +256,8 @@ The tables organize into core modules plus implementation tables:
 
 | Core module | Tables |
 |---|---|
-| **Actors** | Personnel, PersonnelCredential, PersonnelIdentifier, Organization, OrganizationCapability, OrganizationIdentifier, OrganizationRole, ContactDetails |
-| **Funding Cycle** | RFA, RFARequirement, Proposal, SubmissionAttempt, PreAwardAuthorization, Award, Modification, Subaward, Negotiation, Terms, Deliverable, Report, Closeout |
+| **Actors** | Personnel, PersonnelCredential, PersonnelIdentifier, Organization, OrganizationCapability, OrganizationIdentifier, OrganizationRole, Position, ContactDetails |
+| **Funding Cycle** | RFA, RFARequirement, Proposal, SubmissionAttempt, Team, PreAwardAuthorization, Award, Modification, Subaward, Negotiation, Terms, Deliverable, Report, Closeout |
 | **Effort** | TeamRole, Effort |
 | **Finance** | Budget, Fund, Account, FinanceCode, Transaction, RateAgreement, IndirectRate, Payment, CostShare, Equipment |
 | **Compliance** | ComplianceRequirement, ComplianceCoverage, ProtocolRole, ConflictOfInterest, OtherSupport, OtherSupportDisclosure, PolicyException |
@@ -283,9 +286,9 @@ A person's IDs in other systems: ORCID, eRA Commons ID, NSF ID, and logins at ot
 
 ### Organization
 
-Institutional entities that participate in research funding flows: sponsors, academic units, subrecipients, vendors, committees. `Organization_Type` carries structural classification (Department / College / School / Institute / Center / External). Functional roles (Sponsor, Subrecipient, Vendor, Committee, etc.) are recorded as separate `OrganizationCapability` rows so a single Organization can play multiple roles.
+Institutional entities that participate in research funding flows: sponsors, academic units, subrecipients, vendors, committees. `Organization_Type` carries structural classification (Department / College / School / Institute / Center / Committee / External). Functional roles (Sponsor, Subrecipient, Vendor, Committee, etc.) are recorded as separate `OrganizationCapability` rows so a single Organization can play multiple roles.
 
-Organizations form hierarchies via `Parent_Organization_ID`.
+Organizations form hierarchies via `Parent_Organization_ID`. `Is_Academic` is set on each organization by what it is; `Is_Medical_School` is set by where it sits.
 
 ### OrganizationCapability
 
@@ -297,7 +300,11 @@ External identifiers an Organization carries: UEI, EIN, DUNS, CAGE, IPF, IPEDS, 
 
 ### OrganizationRole
 
-A person's role at an Organization. Generalizes committee membership (IRB members, IACUC committee), sponsor-side contacts (program officers), subrecipient-side contacts (Authorized Officials, Subrecipient_Project_Lead), and vendor contacts. Optionally scoped to a specific Award, Subaward, or RFA.
+A person's role at an Organization. Generalizes committee membership (IRB members, IACUC committee), sponsor-side contacts (program officers), subrecipient-side contacts (Authorized Officials, Subrecipient_Project_Lead), and vendor contacts. Optionally scoped to a specific Award, Subaward, or RFA. When the role is a standing seat, `Position_ID` names it. An alternate names the position they stand in for.
+
+### Position
+
+A standing seat at an organization that exists whoever holds it, such as a department head or the director of sponsored programs. People hold a position through OrganizationRole rows, its title is the one printed beside its holder's signature, and `Reports_To_Position_ID` records the position it answers to.
 
 ### ContactDetails
 
@@ -322,6 +329,10 @@ Carries lineage columns: `Previous_Proposal_ID` (resubmission/renewal/continuati
 ### Approval (Records)
 
 One step in an approval chain on a Proposal, Modification, Subaward, PreAwardAuthorization, Closeout, or Deliverable. Each step names what is decided and who decides it; steps sharing an order run in parallel as a block; a return reruns steps in a new round; a sign-off records the package hash it approved and is voided when the package changes.
+
+### Team
+
+A part of one proposal, and of the award it becomes, that the sponsor treats as its own unit, such as a core or a research project in a center grant. Rows exist only when the sponsor recognizes parts. `TeamRole.Team_ID` and `Budget.Team_ID` place people and budget lines on a team, and `Parent_Team_ID` nests teams.
 
 ### PreAwardAuthorization
 
