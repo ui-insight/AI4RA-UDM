@@ -91,7 +91,7 @@ Every table has a primary key named `TableName_ID`. The primary key is opaque (n
 
 ### Hierarchy
 
-Self-referencing parent/child relationships use a `Parent_TableName_ID` column: an organization's parent unit, an account's parent, an award's prime segment, a cascading subaward's parent, a two-level vocabulary's parent value. Used by Organization, Account, Award, Subaward, AllowedValues. A chain to an earlier row of the same table uses `Previous_TableName_ID` instead: the earlier-stage row (Budget, Effort, CostShare, Payment; see *Lifecycle_Stage discriminator*), the predecessor in a renewal cycle (ComplianceRequirement), the prior version (Document), the proposal-stage role an award-stage role was copied from (TeamRole), or the predecessor in a lineage (Proposal, Award). A hierarchy and a chain are different relationships and carry different names.
+Self-referencing parent/child relationships use a `Parent_TableName_ID` column: an organization's parent unit, an account's parent, an award's prime segment, a cascading subaward's parent, a two-level vocabulary's parent value. Used by Organization, Account, Award, Subaward, AllowedValues. A chain to an earlier row of the same table uses `Previous_TableName_ID` instead: the earlier-stage row (Budget, Effort, CostShare, Payment; see *Lifecycle_Stage discriminator*), the predecessor in a renewal cycle (ComplianceRequirement), the prior version (Document), the proposal-stage role an award-stage role was copied from (TeamRole), or the predecessor in a lineage (Proposal, Award). A reporting line between positions uses `Reports_To_Position_ID`, since people report along lines that can differ from how organizations nest. A hierarchy and a chain are different relationships and carry different names.
 
 ### Role-named foreign keys
 
@@ -294,7 +294,7 @@ Foreign-engagement disclosures (foreign affiliations, foreign appointments, fore
 
 No single entity captures "the decision" abstractly; the three representations together do.
 
-**Committee membership vs ProtocolRole.** Membership on a *reviewing committee* (the IRB board, the IACUC committee) is an OrganizationRole row on the committee Organization with `Role_Value_ID` resolving to `Member`, `Chair`, etc. Personnel on a *submitted protocol* (the PI's study team, coordinators, lab manager) are ProtocolRole rows on the ComplianceRequirement. The same person may appear in both contexts (an IRB board member can also be a Co_Investigator on someone else's protocol); the rows are independent.
+**Committee membership vs ProtocolRole.** Membership on a *reviewing committee* (the IRB board, the IACUC committee) is an OrganizationRole row on the committee Organization with `Role_Value_ID` resolving to `Member`, `Head`, etc. Personnel on a *submitted protocol* (the PI's study team, coordinators, lab manager) are ProtocolRole rows on the ComplianceRequirement. The same person may appear in both contexts (an IRB board member can also be a Co_Investigator on someone else's protocol); the rows are independent.
 
 **Deadline vs first-class due dates.** Several entities carry their own due-date columns (Deliverable.Due_Date, Closeout milestones, RFA.Submission_Deadline, RFA.LOI_Deadline, ComplianceRequirement.Expiration_Date). The Deadline attachment is for *ad-hoc obligations that don't have a first-class entity*. If the obligation is already modeled by a first-class entity with a due date, the due date lives on that entity and is not duplicated as a Deadline row. Use Deadline only for obligations that don't otherwise have a structured home (a one-off reporting commitment from a sponsor letter; an internal milestone tied to an Award; a reminder attached to an RFA that isn't a sponsor deadline).
 
@@ -558,6 +558,11 @@ The following rules require enforcement beyond what a single column declaration 
 | ConflictOfInterest | `Management_Plan_Description` is required when `Review_Outcome` is `Manageable_Conflict` or `Management_Plan_Required` |
 | AllowedValues | `Value_Code` is unique within `Value_Group` |
 | OrganizationRole | At most one of `Award_ID`, `Subaward_ID`, `RFA_ID`, `Proposal_ID` is non-null. All null indicates a role at the Organization not scoped to a specific funding artifact |
+| OrganizationRole | When `Position_ID` is set, `Organization_ID` and `Role_Value_ID` equal those of the referenced Position |
+| OrganizationRole | `Alternate_For_Position_ID` is required when `Role_Value_ID` resolves to Alternate and null otherwise; the referenced Position is at the same `Organization_ID` as the row |
+| OrganizationRole | `Alternate_Order` is required when `Alternate_For_Position_ID` is set, and unique among rows for the same `Alternate_For_Position_ID` whose `Start_Date` to `End_Date` ranges overlap |
+| Position | The `Reports_To_Position_ID` chain is acyclic: following it from any row reaches a row whose `Reports_To_Position_ID` is null |
+| PersonnelCredential | `Position_ID` is required when `Credential_Type` is Authorized_Organizational_Representative or Signatory_Delegate, may be set when it is Empowered_Official, and is null for every other `Credential_Type` |
 | OtherSupport | `External_Sponsor_Name` is required when `External_Sponsor_Organization_ID` is null |
 | ConflictOfInterest | `Entity_Name` is required when `Entity_Organization_ID` is null |
 | Document | `Version_Number` is 1 when `Previous_Document_ID` is null, and equals the predecessor's `Version_Number` + 1 when `Previous_Document_ID` is non-null |
@@ -686,6 +691,7 @@ A person's IDs in other systems, such as ORCID or an eRA Commons ID, are in Pers
 | Personnel_ID | ID | required | → Personnel |
 | Credential_Type | Status | required | Constrained: Citizenship / Visa_Status / Permanent_Resident_Status / CITI_Training / IRB_Training / IACUC_Training / Biosafety_Training / Export_Control_Training / Security_Clearance / Background_Check / Authorized_Organizational_Representative / Signatory_Delegate / Empowered_Official / Other |
 | Credential_Value | MediumName | required | PII. The credential's value (ISO 3166 country code for Citizenship, a clearance level, the AOR registry identifier, etc.) |
+| Position_ID | ID | conditional | → Position. The position the standing authority is held under; its `Position_Title` is the title printed beside the person's signature. Required for Authorized_Organizational_Representative and Signatory_Delegate, optional for Empowered_Official, null for every other type |
 | Issuing_Authority_Organization_ID | ID | optional | → Organization. The issuing or attesting authority |
 | Issued_Date | Date | optional | |
 | Expiration_Date | Date | optional | Null when the credential does not expire |
@@ -718,7 +724,8 @@ Institutional entities that participate in research funding flows: sponsors, aca
 | Parent_Organization_ID | ID | optional | → Organization (self-referencing) |
 | Sponsor_Type | Status | conditional | Constrained when present: Federal / State / Local / Nonprofit / Industry / Higher_Ed / Foreign_Government / Tribal / Internal / Other. It says what kind of organization this is. How money reached the institution is on the Award (`Is_Flow_Through`). Required when the Organization has an OrganizationCapability row with Capability = 'Sponsor' or 'Subrecipient' |
 | Is_Foreign | Boolean | optional | Whether the organization is outside the United States and its territories. Foreign_Government organizations are always foreign |
-| Is_Medical_School | Boolean | optional | Whether this unit is the institution's medical school or part of it. Set on the school and on each unit within it |
+| Is_Academic | Boolean | optional | Whether this organization is organized for teaching, research, or scholarship by faculty, as opposed to an administrative or service office. Set on each organization separately, by what it is rather than where it sits, since academic and non-academic organizations can sit inside each other. Each institution decides which of its organizations are academic |
+| Is_Medical_School | Boolean | optional | Whether this organization is the institution's medical school or inside it, as HERD counts medical school R&D. Set on the school and on every organization within it, whatever their function |
 
 #### OrganizationCapability
 
@@ -765,20 +772,37 @@ Email, phone, fax, mobile, and address records. Each record attaches to exactly 
 
 #### OrganizationRole
 
-A person's role at an Organization. Generalizes the committee-member and external-party contact patterns: an IRB committee member, a program officer at NSF, an Authorized Official at a community-partner subrecipient, a financial contact at a vendor, an institutional Sponsored Programs liaison. Distinct from TeamRole (institutional staff on an Award) and ProtocolRole (personnel on a compliance protocol).
+A person's role at an Organization. Generalizes the committee-member and external-party contact patterns: an IRB committee member, a program officer at NSF, an Authorized Official at a community-partner subrecipient, a financial contact at a vendor, an institutional Sponsored Programs liaison. Distinct from TeamRole (institutional staff on an Award) and ProtocolRole (personnel on a compliance protocol). When the role is a standing seat, `Position_ID` names it, so a handoff is one row ending and another starting.
 
 | Column | Type | Required | Notes |
 |---|---|---|---|
 | OrganizationRole_ID | ID | required | PK |
 | Personnel_ID | ID | required | → Personnel |
 | Organization_ID | ID | required | → Organization. The Organization the person holds a role at |
-| Role_Value_ID | ID | required | → AllowedValues with `Value_Group = 'OrganizationRole'`. Recommended values include the committee roles (Chair / Vice_Chair / Member / Ex_Officio / Alternate) and the external-party-contact roles (Program_Officer / Grants_Management_Specialist / Contract_Officer / Scientific_Review_Officer / Authorized_Official / Signing_Official / Technical_Contact / Financial_Contact / Compliance_Contact / Subrecipient_PI_Contact / Subrecipient_Project_Lead). Staff assignments at the institution's own office are roles too: Sponsored_Programs_Administrator / Award_Administrator / Administrative_Contact, scoped to the record |
+| Role_Value_ID | ID | required | → AllowedValues with `Value_Group = 'OrganizationRole'`. Recommended values include the leadership and committee roles (Head / Delegate / Member / Ex_Officio / Alternate / Observer) and the external-party-contact roles (Program_Officer / Grants_Management_Specialist / Contract_Officer / Scientific_Review_Officer / Authorized_Official / Signing_Official / Technical_Contact / Financial_Contact / Compliance_Contact / Subrecipient_PI_Contact / Subrecipient_Project_Lead). Staff assignments at the institution's own office are roles too: Sponsored_Programs_Administrator / Award_Administrator / Administrative_Contact, scoped to the record. `Head` is the person who leads the organization; local titles such as chair, dean, director, or committee chair map to it through `Canonical_Value_Code`. `Delegate` acts for the organization in their own name, such as a vice chair or associate dean. `Alternate` stands in for the holder of a position when that person is unavailable |
+| Position_ID | ID | optional | → Position. The position the person holds, when the role is a standing seat. When set, `Organization_ID` and `Role_Value_ID` equal the position's. Record-scoped assignments have no position |
+| Alternate_For_Position_ID | ID | conditional | → Position. The position this person stands in for when its holder is unavailable, with the same authority. Required when `Role_Value_ID` resolves to Alternate; null otherwise. Someone who covers several positions holds one row for each |
+| Alternate_Order | Count | conditional | The order alternates for the same position are called on: 1 for the first, 2 for the next. Required when `Alternate_For_Position_ID` is set |
 | Award_ID | ID | optional | → Award. Scoping when the role applies to a specific Award |
 | Subaward_ID | ID | optional | → Subaward. Scoping when the role applies to a specific Subaward |
 | RFA_ID | ID | optional | → RFA. Scoping when the role applies to a specific funding opportunity |
 | Proposal_ID | ID | optional | → Proposal. Scoping when the role applies to a specific proposal: the sponsored programs administrator shepherding it, the department's administrative contact |
 | Start_Date | Date | optional | |
-| End_Date | Date | optional | |
+| End_Date | Date | optional | Null while current. A committee member on leave has the row ended and a new one started on return |
+
+#### Position
+
+A standing seat at an organization that exists whoever holds it: a department head, the director of sponsored programs, the authorized organizational representative's seat, or any job someone holds in research administration. A person holds a position through an OrganizationRole row with `Position_ID` set. HR attributes of a position, such as a position number, FTE, or funding lines, belong to an HR module that extends this table.
+
+| Column | Type | Required | Notes |
+|---|---|---|---|
+| Position_ID | ID | required | PK |
+| Organization_ID | ID | required | → Organization. The organization the position sits at |
+| Position_Title | MediumName | required | The position's title, as printed beside its holder's signature on sponsor forms and agreements, for example Director, Office of Sponsored Programs. It can differ from the holder's HR job title. When the title changes, it is edited here, since the position is the same; signed packages keep the title they were signed under |
+| Role_Value_ID | ID | required | → AllowedValues with `Value_Group = 'OrganizationRole'`. The general role the position fills at its organization, such as Head, Delegate, or Sponsored_Programs_Administrator |
+| Reports_To_Position_ID | ID | optional | → Position. The position this one answers to. A person's supervisor is whoever holds the position theirs reports to. An institution without reporting lines leaves it empty and routes by organization heads |
+
+Reporting lines and the organization hierarchy are different facts. Walking up `Reports_To_Position_ID` often gives the same chain as walking up `Parent_Organization_ID` and taking each Head, but joint appointments and staff who report across organizations are where they differ. The lead on a particular project comes from TeamRole, not from Position.
 
 ---
 

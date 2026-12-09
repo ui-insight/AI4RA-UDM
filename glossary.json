@@ -17,6 +17,15 @@
   ],
   "terms": [
     {
+      "term": "Academic organization",
+      "also": "Academic unit, academic department",
+      "definition": "A part of the institution organized for teaching, research, or scholarship by faculty, as opposed to an administrative or service office. It is set on each organization separately, since academic and non-academic organizations can sit inside each other. Each institution decides which of its organizations are academic.",
+      "domain": "People & organizations",
+      "udm": [
+        "Organization.Is_Academic"
+      ]
+    },
+    {
       "term": "Acceptance status",
       "also": "Award acceptance",
       "definition": "Whether the institution has accepted an award and its terms: terms review, negotiating, on hold, accepted, or not accepted. An award opens for spending only after it is accepted.",
@@ -217,6 +226,17 @@
       "domain": "Systems & identifiers",
       "udm": [
         "AllowedValues"
+      ]
+    },
+    {
+      "term": "Alternate",
+      "also": "Backup, designee, backup approver, alternate member",
+      "definition": "A person named to act in another person's role when that person is unavailable, with the same authority. When several are named, they are called on in a set order.",
+      "domain": "People & organizations",
+      "udm": [
+        "OrganizationRole.Role_Value_ID=Alternate",
+        "OrganizationRole.Alternate_For_Position_ID",
+        "OrganizationRole.Alternate_Order"
       ]
     },
     {
@@ -2503,6 +2523,26 @@
       ]
     },
     {
+      "term": "Position",
+      "also": "Office, seat, post, appointment",
+      "definition": "A standing seat at an organization, such as a department head or the director of sponsored programs, that exists whoever holds it. People hold a position for a period of time; its title and authority stay with the position.",
+      "domain": "People & organizations",
+      "udm": [
+        "Position",
+        "OrganizationRole.Position_ID"
+      ]
+    },
+    {
+      "term": "Position title",
+      "also": "Signing title, AOR title, title of authorized representative",
+      "definition": "The title of a position, as printed beside its holder's signature on sponsor forms and agreements. It can differ from the holder's job title.",
+      "domain": "People & organizations",
+      "udm": [
+        "Position.Position_Title",
+        "PersonnelCredential.Position_ID"
+      ]
+    },
+    {
       "term": "Post-closeout adjustment",
       "also": "",
       "definition": "A correction made to an award or subaward after it has closed, such as an audit finding or a late charge.",
@@ -2897,6 +2937,15 @@
       "domain": "Award & lifecycle",
       "udm": [
         "Closeout.Closeout_Status=Reopened"
+      ]
+    },
+    {
+      "term": "Reports to",
+      "also": "Supervisor, direct supervisor, reporting line, manager",
+      "definition": "The position a position answers to. A person's supervisor is whoever holds the position theirs reports to. Reporting lines can differ from how organizations nest, as with joint appointments and staff who report across units.",
+      "domain": "People & organizations",
+      "udm": [
+        "Position.Reports_To_Position_ID"
       ]
     },
     {

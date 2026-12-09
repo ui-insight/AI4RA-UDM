@@ -2,42 +2,26 @@
 
 **Story:** "Our committees convene, vote, and keep minutes."
 **Requires:** core >=2.3.0, no module dependencies
-**Records targets declared:** Committee, CommitteeMember, Meeting
-**AllowedValues groups declared:** CommitteeMemberRole
+**Records targets declared:** Committee, Meeting
+**AllowedValues groups declared:** none
 
 This module is governed by the module taxonomy's two laws (capability criterion, encapsulation rule); see the Architecture section of the core specification. Canonical machine-readable definition: `modules.optional.governance` in `udm_schema.json`. Module tables carry the universal audit columns; they are omitted below as in the core spec.
 
-Convened-body infrastructure reused by any capability that needs committees: compliance review, COI deliberation, internal-award review panels. Regime-specific member classifications (PHS Policy IV.A.3 scientist / nonscientist / unaffiliated designations, IRB community-member status) attach as core Classification rows rather than columns, keeping CommitteeMember generic. Quorum data lives here; quorum logic is application code.
+Convened-body infrastructure reused by any capability that needs committees: compliance review, COI deliberation, internal-award review panels. A committee is an Organization with the Committee capability; Committee extends that Organization with what convening needs. Its members are core OrganizationRole rows at the committee's Organization. Seats can be Positions, and alternates name the seat they stand in for through `Alternate_For_Position_ID`. A member on leave has their role row ended and a new one started on return. Regime-specific member classifications (PHS Policy IV.A.3 scientist / nonscientist / unaffiliated designations, IRB community-member status) attach as core Classification rows rather than columns, keeping OrganizationRole generic. Quorum data lives here; quorum logic is application code.
 
 ## Table reference
 
 #### Committee
 
-A convened body: an IACUC, an IRB, an IBC, a COI committee, a research-security review board, an internal-award review panel.
+A convened body: an IACUC, an IRB, an IBC, a COI committee, a research-security review board, an internal-award review panel. One-to-one with the committee's own Organization, adding what convening needs. Whether the committee is convening is its Committee capability's `Capability_Status`, where Terminated means disbanded.
 
 | Column | Type | Required | Notes |
 |---|---|---|---|
 | Committee_ID | ID | required | PK |
-| Committee_Name | MediumName | required | Human-readable name |
-| Organization_ID | ID | required | → Organization. The institution or unit that convenes this committee |
+| Organization_ID | ID | required | → Organization. The committee's own Organization, which holds its name, its Committee capability and status, and its members as OrganizationRole rows. The body that convenes the committee is that Organization's parent. Unique |
 | Committee_Type | Status | required | Constrained: IACUC / IRB / IBC / COI / Research_Security / Internal_Award_Review / Policy_Board / Other |
 | Charter_Description | LongText | optional | The committee's mandate |
 | Established_Date | Date | optional | When the committee was established |
-| Committee_Status | Status | required | Constrained: Active / Suspended / Disbanded |
-
-#### CommitteeMember
-
-A person serving on a Committee with a role and appointment term.
-
-| Column | Type | Required | Notes |
-|---|---|---|---|
-| CommitteeMember_ID | ID | required | PK |
-| Committee_ID | ID | required | → Committee. The committee |
-| Personnel_ID | ID | required | → Personnel. The person |
-| Role_Value_ID | ID | required | → AllowedValues. AllowedValues Value_Group = 'CommitteeMemberRole'. Recommended values: Chair / Vice_Chair / Member / Ex_Officio_Member / Observer |
-| Appointment_Term_Start | Date | required | Start of the member's appointment term |
-| Appointment_Term_End | Date | optional | Null for indefinite appointments |
-| Member_Status | Status | required | Constrained: Active / On_Leave / Terminated |
 
 #### Meeting
 
@@ -59,18 +43,21 @@ A convened meeting of a Committee with quorum tracking and minutes.
 
 #### MeetingAttendance
 
-Per-member attendance for a Meeting, with arrival and departure for quorum verification. Unique per (Meeting_ID, CommitteeMember_ID).
+Per-member attendance for a Meeting, with arrival and departure for quorum verification. Unique per (Meeting_ID, OrganizationRole_ID).
 
 | Column | Type | Required | Notes |
 |---|---|---|---|
 | MeetingAttendance_ID | ID | required | PK |
 | Meeting_ID | ID | required | → Meeting. The meeting |
-| CommitteeMember_ID | ID | required | → CommitteeMember. The committee member |
+| OrganizationRole_ID | ID | required | → OrganizationRole. The member: their role row at the committee's Organization |
 | Attendance_Status | Status | required | Constrained: Present / Absent / Excused / Partial |
 | Arrival_Time | Timestamp | optional | Required when Attendance_Status is 'Present' or 'Partial' |
 | Departure_Time | Timestamp | optional | Recorded when a member leaves before adjournment |
 
 ## Cross-row constraints
 
-- **MeetingAttendance**: One attendance row per member per meeting: (Meeting_ID, CommitteeMember_ID) is unique.
+- **Committee**: Organization_ID is unique: one Committee row per Organization.
+- **Committee**: The referenced Organization has an OrganizationCapability row whose Capability_Value_ID resolves to Committee.
+- **MeetingAttendance**: One attendance row per member per meeting: (Meeting_ID, OrganizationRole_ID) is unique.
+- **MeetingAttendance**: The OrganizationRole's Organization_ID is the Organization of the Meeting's Committee.
 - **Meeting**: Quorum_Met is required when Meeting_Status is 'Convened' or 'Adjourned'.

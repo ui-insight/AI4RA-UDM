@@ -19,7 +19,6 @@ The UDM controls the values of a column in one of two ways.
 | AdverseEventType | `ProtocolAdverseEvent.Event_Type_Value_ID` | None. Institutions define their own |
 | ApprovalStepType | `Approval.Step_Type_Value_ID` | `Budget_Review`, `Compliance_Review`, `Supplementary_Review`, `PI_Certification`, `Co_PI_Certification`, `Department_Review`, `College_Review`, `Pre_Award_Review`, `Final_Sign_off`, `Release_to_Submit`, `Post_Award_Review`, `Other` |
 | COIRelationshipType | `ConflictOfInterest.Relationship_Type_Value_ID` | `Financial`, `Consulting`, `Employment`, `Equity`, `Royalty`, `Board_Membership` |
-| CommitteeMemberRole | `CommitteeMember.Role_Value_ID` | `Chair`, `Vice_Chair`, `Member`, `Ex_Officio_Member`, `Observer` |
 | CommunicationResponseType | `CommunicationResponse.Response_Type_Value_ID` | `DMR_FCR`, `RPPR_Signoff`, `COI_Annual`, `IRB_Concurrence`, `JIT_Component`, `Effort_Certification` |
 | CommunicationResponseValue | `CommunicationResponse.Response_Value_Value_ID` | None. Institutions define their own |
 | ComplianceClassificationLevel | `ComplianceRequirement.Compliance_Classification_Level_Value_ID` | None. Institutions define their own |
@@ -34,7 +33,7 @@ The UDM controls the values of a column in one of two ways.
 | HumanSubjectsInterventionType | `HumanSubjectsIntervention.Intervention_Type_Value_ID` | `Survey`, `Interview`, `Observation`, `Drug`, `Device`, `Behavioral`, `Surgical`, `Biospecimen`, `Other` |
 | ModificationEventType | `Modification.Event_Type_Value_ID` | `Incremental_Funding`, `No_Cost_Extension`, `Budget_Revision`, `PI_Change`, `Scope_Change`, `Carryover`, `Rebudget`, `Sponsor_Transfer`, `Supplement`, `Cost_Transfer_Authorization`, `Advance_Funding`, `Partial_Suspension`, `Partial_Termination` |
 | OrganizationCapability | `OrganizationCapability.Capability_Value_ID` | `Sponsor`, `Prime_Sponsor`, `Subrecipient`, `Vendor`, `Committee`, `Program_Office`, `Pass_Through_Entity` |
-| OrganizationRole | `OrganizationRole.Role_Value_ID` | `Chair`, `Vice_Chair`, `Member`, `Ex_Officio`, `Alternate`, `Program_Officer`, `Grants_Management_Specialist`, `Contract_Officer`, `Scientific_Review_Officer`, `Authorized_Official`, `Signing_Official`, `Technical_Contact`, `Financial_Contact`, `Compliance_Contact`, `Subrecipient_PI_Contact`, `Subrecipient_Project_Lead`, `Sponsored_Programs_Administrator`, `Award_Administrator`, `Administrative_Contact` |
+| OrganizationRole | `OrganizationRole.Role_Value_ID`, `Position.Role_Value_ID` | `Head`, `Delegate`, `Member`, `Ex_Officio`, `Alternate`, `Observer`, `Program_Officer`, `Grants_Management_Specialist`, `Contract_Officer`, `Scientific_Review_Officer`, `Authorized_Official`, `Signing_Official`, `Technical_Contact`, `Financial_Contact`, `Compliance_Contact`, `Subrecipient_PI_Contact`, `Subrecipient_Project_Lead`, `Sponsored_Programs_Administrator`, `Award_Administrator`, `Administrative_Contact` |
 | ProposalType | `Proposal.Proposal_Type_Value_ID` | `New`, `Resubmission`, `Renewal`, `Continuation`, `Revision`, `Task_Order` |
 | ProtocolClassificationLevel | `Protocol.Classification_Level_Value_ID` | None. Institutions define their own |
 | ProtocolPersonnelRole | `ProtocolPersonnel.Role_Value_ID` | `Primary_Investigator`, `Co_Investigator`, `Study_Coordinator`, `Research_Staff`, `Consenting_Personnel`, `Lab_Manager`, `Veterinary_Staff`, `Biosafety_Officer`, `Other` |
@@ -206,8 +205,6 @@ The UDM controls the values of a column in one of two ways.
 | Column | Values |
 |---|---|
 | `Committee.Committee_Type` | `IACUC`, `IRB`, `IBC`, `COI`, `Research_Security`, `Internal_Award_Review`, `Policy_Board`, `Other` |
-| `Committee.Committee_Status` | `Active`, `Suspended`, `Disbanded` |
-| `CommitteeMember.Member_Status` | `Active`, `On_Leave`, `Terminated` |
 | `Meeting.Meeting_Type` | `Regular`, `Special`, `Emergency`, `Subcommittee` |
 | `Meeting.Meeting_Status` | `Scheduled`, `Convened`, `Cancelled`, `Adjourned` |
 | `MeetingAttendance.Attendance_Status` | `Present`, `Absent`, `Excused`, `Partial` |

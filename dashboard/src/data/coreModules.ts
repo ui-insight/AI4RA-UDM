@@ -19,6 +19,7 @@ export const coreModuleGroups: CoreModuleGroup[] = [
       'OrganizationCapability',
       'OrganizationIdentifier',
       'OrganizationRole',
+      'Position',
       'ContactDetails',
     ],
   },

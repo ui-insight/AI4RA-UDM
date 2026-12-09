@@ -78,7 +78,7 @@
     },
     "hierarchy": {
       "name": "Hierarchy",
-      "description": "Self-referencing parent/child relationships use a Parent_TableName_ID column: an organization's parent unit, an account's parent, an award's prime segment, a cascading subaward's parent, a two-level vocabulary's parent value. A chain to an earlier row of the same table uses Previous_TableName_ID instead: the earlier-stage row (Budget, Effort, CostShare, Payment), the predecessor in a renewal cycle (ComplianceRequirement), the prior version (Document), the proposal-stage role an award-stage role was copied from (TeamRole), or the predecessor in a lineage (Proposal, Award). A hierarchy and a chain are different relationships and carry different names.",
+      "description": "Self-referencing parent/child relationships use a Parent_TableName_ID column: an organization's parent unit, an account's parent, an award's prime segment, a cascading subaward's parent, a two-level vocabulary's parent value. A chain to an earlier row of the same table uses Previous_TableName_ID instead: the earlier-stage row (Budget, Effort, CostShare, Payment), the predecessor in a renewal cycle (ComplianceRequirement), the prior version (Document), the proposal-stage role an award-stage role was copied from (TeamRole), or the predecessor in a lineage (Proposal, Award). A reporting line between positions uses Reports_To_Position_ID, since people report along lines that can differ from how organizations nest. A hierarchy and a chain are different relationships and carry different names.",
       "tables": [
         "Organization",
         "Account",
@@ -654,6 +654,16 @@
                 "pii": true,
                 "synonyms": "Credential"
               },
+              "Position_ID": {
+                "type": "ID",
+                "required": false,
+                "conditional_required": "Required when Credential_Type is Authorized_Organizational_Representative or Signatory_Delegate; optional for Empowered_Official; null for every other type",
+                "references": {
+                  "table": "Position",
+                  "column": "Position_ID"
+                },
+                "description": "The position the standing authority is held under. Its Position_Title is the title printed beside the person's signature"
+              },
               "Issuing_Authority_Organization_ID": {
                 "type": "ID",
                 "required": false,
@@ -724,7 +734,12 @@
                 "required": false,
                 "description": "Free-text notes about this credential"
               }
-            }
+            },
+            "constraints": [
+              {
+                "rule": "Position_ID is required when Credential_Type is Authorized_Organizational_Representative or Signatory_Delegate, may be set when it is Empowered_Official, and is null for every other Credential_Type."
+              }
+            ]
           },
           "PersonnelIdentifier": {
             "description": "A person's ID in another system: ORCID, eRA Commons ID, NSF ID, or a login at another sponsor system. One row per identifier; a person may carry several. Parallels OrganizationIdentifier. These are research administration identifiers that HRIS does not hold, so they are in scope for any Personnel, employee or external.",
@@ -921,10 +936,16 @@
                 "required": false,
                 "description": "Whether the organization is outside the United States and its territories. Foreign_Government organizations are always foreign"
               },
+              "Is_Academic": {
+                "type": "Boolean",
+                "required": false,
+                "description": "Whether this organization is organized for teaching, research, or scholarship by faculty, as opposed to an administrative or service office. Set on each organization separately, by what it is rather than where it sits, since academic and non-academic organizations can sit inside each other. Each institution decides which of its organizations are academic",
+                "synonyms": "Academic Unit, Academic Department"
+              },
               "Is_Medical_School": {
                 "type": "Boolean",
                 "required": false,
-                "description": "Whether this unit is the institution's medical school or part of it. Set on the school and on each unit within it"
+                "description": "Whether this organization is the institution's medical school or inside it, as HERD counts medical school R&D. Set on the school and on every organization within it, whatever their function"
               }
             },
             "constraints": [
@@ -1144,7 +1165,7 @@
             ]
           },
           "OrganizationRole": {
-            "description": "A person's role at an Organization. Generalizes the committee-member and external-party contact patterns. Distinct from TeamRole (institutional staff on an Award) and ProtocolRole (personnel on a compliance protocol). Also carries staff assignments: which person at the institution's office is responsible for a proposal, award, or subaward, as a role at that office scoped to the record.",
+            "description": "A person's role at an Organization. Generalizes the committee-member and external-party contact patterns. Distinct from TeamRole (institutional staff on an Award) and ProtocolRole (personnel on a compliance protocol). Also carries staff assignments: which person at the institution's office is responsible for a proposal, award, or subaward, as a role at that office scoped to the record. When the role is a standing seat, Position_ID names it.",
             "columns": {
               "OrganizationRole_ID": {
                 "type": "ID",
@@ -1179,11 +1200,12 @@
                 },
                 "value_group": "OrganizationRole",
                 "recommended_values": [
-                  "Chair",
-                  "Vice_Chair",
+                  "Head",
+                  "Delegate",
                   "Member",
                   "Ex_Officio",
                   "Alternate",
+                  "Observer",
                   "Program_Officer",
                   "Grants_Management_Specialist",
                   "Contract_Officer",
@@ -1199,8 +1221,33 @@
                   "Award_Administrator",
                   "Administrative_Contact"
                 ],
-                "description": "The person's role at the organization: a committee seat, the external contact role they fill for a sponsor or subrecipient, or a staff assignment at the institution's own office (the sponsored programs administrator on a proposal, the award administrator on an award, the department's administrative contact)",
-                "synonyms": "Role, Position, Title at Org"
+                "description": "The person's role at the organization: a committee seat, the external contact role they fill for a sponsor or subrecipient, or a staff assignment at the institution's own office (the sponsored programs administrator on a proposal, the award administrator on an award, the department's administrative contact). Head is the person who leads the organization; local titles such as chair, dean, director, or committee chair map to it through Canonical_Value_Code. Delegate is someone authorized to act for the organization in their own name, such as a vice chair or associate dean. Alternate stands in for the holder of a position when that person is unavailable",
+                "synonyms": "Role, Title at Org"
+              },
+              "Position_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Position",
+                  "column": "Position_ID"
+                },
+                "description": "The position the person holds, when the role is a standing seat. When set, Organization_ID and Role_Value_ID equal the position's. Record-scoped assignments have no position"
+              },
+              "Alternate_For_Position_ID": {
+                "type": "ID",
+                "required": false,
+                "conditional_required": "Required when Role_Value_ID resolves to Alternate; null otherwise",
+                "references": {
+                  "table": "Position",
+                  "column": "Position_ID"
+                },
+                "description": "The position this person stands in for when its holder is unavailable, with the same authority. Pointing at the position rather than its holder means the alternate stays in place when the holder changes. Someone who covers several positions holds one row for each"
+              },
+              "Alternate_Order": {
+                "type": "Count",
+                "required": false,
+                "conditional_required": "Required when Alternate_For_Position_ID is set",
+                "description": "The order alternates for the same position are called on: 1 for the first, 2 for the next"
               },
               "Award_ID": {
                 "type": "ID",
@@ -1246,7 +1293,7 @@
               "End_Date": {
                 "type": "Date",
                 "required": false,
-                "description": "When the person left the role; null while current"
+                "description": "When the person left the role; null while current. A committee member on leave has the row ended and a new one started on return"
               }
             },
             "constraints": [
@@ -1261,6 +1308,66 @@
                     "Proposal_ID"
                   ]
                 }
+              },
+              {
+                "rule": "When Position_ID is set, Organization_ID and Role_Value_ID equal those of the referenced Position."
+              },
+              {
+                "rule": "Alternate_For_Position_ID is required when Role_Value_ID resolves to Alternate and null otherwise. The referenced Position is at the same Organization_ID as this row."
+              },
+              {
+                "rule": "Alternate_Order is required when Alternate_For_Position_ID is set. Among rows for the same Alternate_For_Position_ID whose Start_Date to End_Date ranges overlap, Alternate_Order is unique."
+              }
+            ]
+          },
+          "Position": {
+            "description": "A standing seat at an organization that exists whoever holds it: a department head, the director of sponsored programs, the authorized organizational representative's seat, or any job someone holds in research administration. A person holds a position through an OrganizationRole row with Position_ID set, so a handoff is one row ending and another starting. HR attributes of a position, such as a position number, FTE, or funding lines, belong to an HR module that extends this table.",
+            "columns": {
+              "Position_ID": {
+                "type": "ID",
+                "primary_key": true,
+                "required": true,
+                "description": "PK"
+              },
+              "Organization_ID": {
+                "type": "ID",
+                "required": true,
+                "references": {
+                  "table": "Organization",
+                  "column": "Organization_ID"
+                },
+                "description": "The organization the position sits at"
+              },
+              "Position_Title": {
+                "type": "MediumName",
+                "required": true,
+                "description": "The position's title, as printed beside its holder's signature on sponsor forms and agreements, for example Director, Office of Sponsored Programs. It can differ from the holder's HR job title. When the title changes, it is edited here, since the position is the same; signed packages keep the title they were signed under",
+                "synonyms": "Title, Signing Title, AOR Title, Position/Title"
+              },
+              "Role_Value_ID": {
+                "type": "ID",
+                "required": true,
+                "references": {
+                  "table": "AllowedValues",
+                  "column": "AllowedValue_ID"
+                },
+                "value_group": "OrganizationRole",
+                "description": "The general role the position fills at its organization, such as Head, Delegate, or Sponsored_Programs_Administrator. Uses the OrganizationRole values"
+              },
+              "Reports_To_Position_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Position",
+                  "column": "Position_ID"
+                },
+                "description": "The position this one answers to. A person's supervisor is whoever holds the position theirs reports to. Optional: an institution without reporting lines leaves it empty and routes by organization heads",
+                "synonyms": "Supervisor, Reports To, Manager"
+              }
+            },
+            "constraints": [
+              {
+                "rule": "The Reports_To_Position_ID chain is acyclic: following it from any row reaches a row whose Reports_To_Position_ID is null."
               }
             ]
           },
@@ -7425,7 +7532,7 @@
           },
           {
             "name": "Committee membership vs ProtocolRole",
-            "description": "Membership on a reviewing committee (the IRB board, the IACUC committee) is an OrganizationRole row on the committee Organization with Role_Value_ID resolving to Member, Chair, etc. Personnel on a submitted protocol (the PI's study team, coordinators, lab manager) are ProtocolRole rows on the ComplianceRequirement. The same person may appear in both contexts."
+            "description": "Membership on a reviewing committee (the IRB board, the IACUC committee) is an OrganizationRole row on the committee Organization with Role_Value_ID resolving to Member, Head, etc. Personnel on a submitted protocol (the PI's study team, coordinators, lab manager) are ProtocolRole rows on the ComplianceRequirement. The same person may appear in both contexts."
           },
           {
             "name": "Recurring compliance renewals",
@@ -10883,16 +10990,13 @@
         },
         "records_targets": [
           "Committee",
-          "CommitteeMember",
           "Meeting"
         ],
-        "allowed_value_groups": [
-          "CommitteeMemberRole"
-        ],
-        "notes": "Convened-body infrastructure reused by any capability that needs committees: compliance review, COI deliberation, internal-award panels. Regime-specific member classifications (e.g. PHS Policy IV.A.3 scientist / nonscientist / unaffiliated flags) attach as core Classification rows rather than columns, keeping CommitteeMember generic. Quorum logic is application code: the data records Quorum_Required and attendance; the application computes whether the meeting is quorate.",
+        "allowed_value_groups": [],
+        "notes": "Convened-body infrastructure reused by any capability that needs committees: compliance review, COI deliberation, internal-award panels. A committee is an Organization with the Committee capability; Committee extends that Organization with what convening needs. Its members are core OrganizationRole rows at the committee's Organization, and seats can be Positions, with alternates named through Alternate_For_Position_ID. A member on leave has their role row ended and a new one started on return. Regime-specific member classifications (e.g. PHS Policy IV.A.3 scientist / nonscientist / unaffiliated flags) attach as core Classification rows rather than columns, keeping OrganizationRole generic. Quorum logic is application code: the data records Quorum_Required and attendance; the application computes whether the meeting is quorate.",
         "tables": {
           "Committee": {
-            "description": "A convened body: an IACUC, an IRB, an IBC, a COI committee, a research-security review board, an internal-award review panel.",
+            "description": "A convened body: an IACUC, an IRB, an IBC, a COI committee, a research-security review board, an internal-award review panel. One-to-one with the committee's own Organization, adding what convening needs. Whether the committee is convening is its Committee capability's Capability_Status, where Terminated means disbanded.",
             "columns": {
               "Committee_ID": {
                 "type": "ID",
@@ -10900,15 +11004,10 @@
                 "description": "PK",
                 "primary_key": true
               },
-              "Committee_Name": {
-                "type": "MediumName",
-                "required": true,
-                "description": "Human-readable name"
-              },
               "Organization_ID": {
                 "type": "ID",
                 "required": true,
-                "description": "The institution or unit that convenes this committee",
+                "description": "The committee's own Organization, which holds its name, its Committee capability and status, and its members as OrganizationRole rows. The body that convenes the committee is that Organization's parent. Unique: one Committee row per Organization",
                 "references": {
                   "table": "Organization",
                   "column": "Organization_ID"
@@ -10964,130 +11063,22 @@
                 "type": "Date",
                 "required": false,
                 "description": "When the committee was established"
-              },
-              "Committee_Status": {
-                "type": "Status",
-                "required": true,
-                "allowed_values": [
-                  "Active",
-                  "Suspended",
-                  "Disbanded"
-                ],
-                "value_definitions": {
-                  "Active": {
-                    "definition": "Convening and acting",
-                    "set_by": "The institution",
-                    "next": [
-                      "Suspended",
-                      "Disbanded"
-                    ]
-                  },
-                  "Suspended": {
-                    "definition": "Not convening for a period",
-                    "set_by": "The institution",
-                    "next": [
-                      "Active",
-                      "Disbanded"
-                    ]
-                  },
-                  "Disbanded": {
-                    "definition": "Dissolved; terminal",
-                    "set_by": "The institution",
-                    "next": []
-                  }
-                },
-                "description": "Whether the committee is convening"
               }
-            }
-          },
-          "CommitteeMember": {
-            "description": "A person serving on a Committee with a role and appointment term.",
-            "columns": {
-              "CommitteeMember_ID": {
-                "type": "ID",
-                "required": true,
-                "description": "PK",
-                "primary_key": true
-              },
-              "Committee_ID": {
-                "type": "ID",
-                "required": true,
-                "description": "The committee",
-                "references": {
-                  "table": "Committee",
-                  "column": "Committee_ID"
+            },
+            "constraints": [
+              {
+                "rule": "Organization_ID is unique: one Committee row per Organization.",
+                "structured": {
+                  "type": "unique_scope",
+                  "columns": [
+                    "Organization_ID"
+                  ]
                 }
               },
-              "Personnel_ID": {
-                "type": "ID",
-                "required": true,
-                "description": "The person",
-                "references": {
-                  "table": "Personnel",
-                  "column": "Personnel_ID"
-                }
-              },
-              "Role_Value_ID": {
-                "type": "ID",
-                "required": true,
-                "value_group": "CommitteeMemberRole",
-                "recommended_values": [
-                  "Chair",
-                  "Vice_Chair",
-                  "Member",
-                  "Ex_Officio_Member",
-                  "Observer"
-                ],
-                "description": "The member's role on the committee",
-                "references": {
-                  "table": "AllowedValues",
-                  "column": "AllowedValue_ID"
-                }
-              },
-              "Appointment_Term_Start": {
-                "type": "Date",
-                "required": true,
-                "description": "Start of the member's appointment term"
-              },
-              "Appointment_Term_End": {
-                "type": "Date",
-                "required": false,
-                "description": "Null for indefinite appointments"
-              },
-              "Member_Status": {
-                "type": "Status",
-                "required": true,
-                "allowed_values": [
-                  "Active",
-                  "On_Leave",
-                  "Terminated"
-                ],
-                "value_definitions": {
-                  "Active": {
-                    "definition": "Serving",
-                    "set_by": "The committee or its coordinator",
-                    "next": [
-                      "On_Leave",
-                      "Terminated"
-                    ]
-                  },
-                  "On_Leave": {
-                    "definition": "Temporarily not serving; does not count toward quorum",
-                    "set_by": "The committee or its coordinator",
-                    "next": [
-                      "Active",
-                      "Terminated"
-                    ]
-                  },
-                  "Terminated": {
-                    "definition": "No longer a member; terminal",
-                    "set_by": "The committee or its coordinator",
-                    "next": []
-                  }
-                },
-                "description": "Whether the member is serving"
+              {
+                "rule": "The referenced Organization has an OrganizationCapability row whose Capability_Value_ID resolves to Committee."
               }
-            }
+            ]
           },
           "Meeting": {
             "description": "A convened meeting of a Committee with quorum tracking and minutes.",
@@ -11228,7 +11219,7 @@
             ]
           },
           "MeetingAttendance": {
-            "description": "Per-member attendance for a Meeting, with arrival and departure for quorum verification. Unique per (Meeting_ID, CommitteeMember_ID).",
+            "description": "Per-member attendance for a Meeting, with arrival and departure for quorum verification. Unique per (Meeting_ID, OrganizationRole_ID).",
             "columns": {
               "MeetingAttendance_ID": {
                 "type": "ID",
@@ -11245,14 +11236,14 @@
                   "column": "Meeting_ID"
                 }
               },
-              "CommitteeMember_ID": {
+              "OrganizationRole_ID": {
                 "type": "ID",
                 "required": true,
-                "description": "The committee member",
                 "references": {
-                  "table": "CommitteeMember",
-                  "column": "CommitteeMember_ID"
-                }
+                  "table": "OrganizationRole",
+                  "column": "OrganizationRole_ID"
+                },
+                "description": "The member: their role row at the committee's Organization"
               },
               "Attendance_Status": {
                 "type": "Status",
@@ -11292,14 +11283,17 @@
             },
             "constraints": [
               {
-                "rule": "One attendance row per member per meeting: (Meeting_ID, CommitteeMember_ID) is unique.",
+                "rule": "One attendance row per member per meeting: (Meeting_ID, OrganizationRole_ID) is unique.",
                 "structured": {
                   "type": "unique_scope",
                   "columns": [
                     "Meeting_ID",
-                    "CommitteeMember_ID"
+                    "OrganizationRole_ID"
                   ]
                 }
+              },
+              {
+                "rule": "The OrganizationRole's Organization_ID is the Organization of the Meeting's Committee."
               }
             ]
           }
@@ -11424,7 +11418,7 @@
             ]
           },
           "MemberRecusal": {
-            "description": "A CommitteeMember recused from review of a specific Protocol, permanently or for one meeting.",
+            "description": "A committee member recused from review of a specific Protocol, permanently or for one meeting.",
             "columns": {
               "MemberRecusal_ID": {
                 "type": "ID",
@@ -11432,14 +11426,14 @@
                 "description": "PK",
                 "primary_key": true
               },
-              "CommitteeMember_ID": {
+              "OrganizationRole_ID": {
                 "type": "ID",
                 "required": true,
-                "description": "The committee member",
                 "references": {
-                  "table": "CommitteeMember",
-                  "column": "CommitteeMember_ID"
-                }
+                  "table": "OrganizationRole",
+                  "column": "OrganizationRole_ID"
+                },
+                "description": "The member: their role row at the committee's Organization"
               },
               "Protocol_ID": {
                 "type": "ID",
@@ -11488,6 +11482,9 @@
                     "Meeting_ID"
                   ]
                 }
+              },
+              {
+                "rule": "The OrganizationRole is at the Organization of a Committee."
               }
             ]
           }
