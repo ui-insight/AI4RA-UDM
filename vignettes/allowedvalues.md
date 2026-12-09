@@ -43,7 +43,8 @@ The UDM controls the values of a column in one of two ways.
 | RestrictionType | `Restriction.Restriction_Type_Value_ID` | `CUI`, `CMMC_Level_1`, `CMMC_Level_2`, `CMMC_Level_3`, `EAR`, `ITAR`, `Publication_Hold`, `Foreign_Personnel_Limit`, `Site_Restriction` |
 | ReviewTopic | `Approval.Review_Topic_Value_ID` | `Export_Control`, `Cost_Share`, `Indirect_Rate_Waiver`, `Conflict_Of_Interest`, `Human_Subjects`, `Animal_Use`, `Biosafety`, `Data_Management`, `Subrecipient`, `Other` |
 | SubmissionChannel | `SubmissionAttempt.Channel_Value_ID` | `Federal_Portal`, `Sponsor_Portal`, `Email`, `Paper`, `Other` |
-| TeamRole | `TeamRole.Role_Value_ID` | `PI`, `Co_PI`, `Co_I`, `Multi_PI`, `Coordinator`, `Cohort_Participant`, `Coach`, `Mentor`, `Trainee` |
+| TeamRole | `TeamRole.Role_Value_ID` | `PI`, `Co_PI`, `Co_I`, `Multi_PI`, `Coordinator`, `Cohort_Participant`, `Coach`, `Mentor`, `Trainee`, `Team_Lead` |
+| TeamType | `Team.Team_Type_Value_ID` | `Overall`, `Administrative_Core`, `Core`, `Project`, `Other` |
 | TransactionType | `Transaction.Transaction_Type_Value_ID` | `Expense`, `Revenue`, `Encumbrance`, `Transfer`, `Adjustment`, `Reversal`, `Cost_Share`, `Project_Income`, `Cost_Transfer_In`, `Cost_Transfer_Out` |
 
 ## Fixed lists

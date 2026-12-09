@@ -138,6 +138,7 @@ Several tables reference themselves to model hierarchies via a `Parent_TableName
 - `Account.Parent_Account_Code` — chart-of-accounts hierarchy
 - `Award.Parent_Award_ID` — incremental segments under one prime award
 - `Subaward.Parent_Subaward_ID` — cascading or amended subawards under one prime
+- `Team.Parent_Team_ID`: a team within a proposal, such as a project under the overall team
 
 A reporting line between positions uses `Position.Reports_To_Position_ID`, since people report along lines that can differ from how organizations nest.
 
@@ -256,7 +257,7 @@ The tables organize into core modules plus implementation tables:
 | Core module | Tables |
 |---|---|
 | **Actors** | Personnel, PersonnelCredential, PersonnelIdentifier, Organization, OrganizationCapability, OrganizationIdentifier, OrganizationRole, Position, ContactDetails |
-| **Funding Cycle** | RFA, RFARequirement, Proposal, SubmissionAttempt, PreAwardAuthorization, Award, Modification, Subaward, Negotiation, Terms, Deliverable, Report, Closeout |
+| **Funding Cycle** | RFA, RFARequirement, Proposal, SubmissionAttempt, Team, PreAwardAuthorization, Award, Modification, Subaward, Negotiation, Terms, Deliverable, Report, Closeout |
 | **Effort** | TeamRole, Effort |
 | **Finance** | Budget, Fund, Account, FinanceCode, Transaction, RateAgreement, IndirectRate, Payment, CostShare, Equipment |
 | **Compliance** | ComplianceRequirement, ComplianceCoverage, ProtocolRole, ConflictOfInterest, OtherSupport, OtherSupportDisclosure, PolicyException |
@@ -328,6 +329,10 @@ Carries lineage columns: `Previous_Proposal_ID` (resubmission/renewal/continuati
 ### Approval (Records)
 
 One step in an approval chain on a Proposal, Modification, Subaward, PreAwardAuthorization, Closeout, or Deliverable. Each step names what is decided and who decides it; steps sharing an order run in parallel as a block; a return reruns steps in a new round; a sign-off records the package hash it approved and is voided when the package changes.
+
+### Team
+
+A part of one proposal, and of the award it becomes, that the sponsor treats as its own unit, such as a core or a research project in a center grant. Rows exist only when the sponsor recognizes parts. `TeamRole.Team_ID` and `Budget.Team_ID` place people and budget lines on a team, and `Parent_Team_ID` nests teams.
 
 ### PreAwardAuthorization
 

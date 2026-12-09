@@ -31,6 +31,7 @@ export const coreModuleGroups: CoreModuleGroup[] = [
       'RFARequirement',
       'Proposal',
       'SubmissionAttempt',
+      'Team',
       'PreAwardAuthorization',
       'Award',
       'Modification',

@@ -78,12 +78,13 @@
     },
     "hierarchy": {
       "name": "Hierarchy",
-      "description": "Self-referencing parent/child relationships use a Parent_TableName_ID column: an organization's parent unit, an account's parent, an award's prime segment, a cascading subaward's parent, a two-level vocabulary's parent value. A chain to an earlier row of the same table uses Previous_TableName_ID instead: the earlier-stage row (Budget, Effort, CostShare, Payment), the predecessor in a renewal cycle (ComplianceRequirement), the prior version (Document), the proposal-stage role an award-stage role was copied from (TeamRole), or the predecessor in a lineage (Proposal, Award). A reporting line between positions uses Reports_To_Position_ID, since people report along lines that can differ from how organizations nest. A hierarchy and a chain are different relationships and carry different names.",
+      "description": "Self-referencing parent/child relationships use a Parent_TableName_ID column: an organization's parent unit, an account's parent, an award's prime segment, a cascading subaward's parent, a team's parent team, a two-level vocabulary's parent value. A chain to an earlier row of the same table uses Previous_TableName_ID instead: the earlier-stage row (Budget, Effort, CostShare, Payment), the predecessor in a renewal cycle (ComplianceRequirement), the prior version (Document), the proposal-stage role an award-stage role was copied from (TeamRole), or the predecessor in a lineage (Proposal, Award). A reporting line between positions uses Reports_To_Position_ID, since people report along lines that can differ from how organizations nest. A hierarchy and a chain are different relationships and carry different names.",
       "tables": [
         "Organization",
         "Account",
         "Award",
         "Subaward",
+        "Team",
         "AllowedValues"
       ],
       "chains": [
@@ -374,6 +375,7 @@
         "CommunicationResponseType",
         "CommunicationResponseValue",
         "SubmissionChannel",
+        "TeamType",
         "ApprovalStepType",
         "ReviewTopic"
       ]
@@ -2475,6 +2477,82 @@
               },
               {
                 "rule": "An attempt moves from Accepted to Sent_Back only while the Proposal's Decision_Status is Pending."
+              }
+            ]
+          },
+          "Team": {
+            "description": "A part of one proposal, and of the award it becomes, that the sponsor treats as its own unit, with its own lead, people, and budget: the overall project, an administrative core, a core, or a research project in a center or program project grant. It is not a separate award. Rows exist only when the sponsor recognizes parts; a single-project proposal has none. The award reaches its teams through Award.Proposal_ID.",
+            "columns": {
+              "Team_ID": {
+                "type": "ID",
+                "primary_key": true,
+                "required": true,
+                "description": "PK"
+              },
+              "Proposal_ID": {
+                "type": "ID",
+                "required": true,
+                "references": {
+                  "table": "Proposal",
+                  "column": "Proposal_ID"
+                },
+                "description": "The proposal the team is part of. Anchored like TeamRole and Budget, so the award reaches it through Award.Proposal_ID"
+              },
+              "Parent_Team_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Team",
+                  "column": "Team_ID"
+                },
+                "description": "The team this one sits under, such as a project under the overall team. Null at the top"
+              },
+              "Team_Type_Value_ID": {
+                "type": "ID",
+                "required": true,
+                "references": {
+                  "table": "AllowedValues",
+                  "column": "AllowedValue_ID"
+                },
+                "value_group": "TeamType",
+                "recommended_values": [
+                  "Overall",
+                  "Administrative_Core",
+                  "Core",
+                  "Project",
+                  "Other"
+                ],
+                "description": "What kind of part the sponsor treats it as. Sponsors use different words, so institutions map theirs through Canonical_Value_Code"
+              },
+              "Team_Name": {
+                "type": "MediumName",
+                "required": true,
+                "description": "The team's name, for example Core B: Biostatistics"
+              },
+              "Sponsor_Team_Identifier": {
+                "type": "ShortCode",
+                "required": false,
+                "description": "The sponsor's identifier for the team, such as an NIH sub-project number",
+                "synonyms": "Sub-Project ID, Component ID"
+              },
+              "Organization_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Organization",
+                  "column": "Organization_ID"
+                },
+                "description": "The standing organization a core is, when it exists apart from this proposal. Its lead is then the holder of the organization's Head position, so the team has no Team_Lead TeamRole. Null for a team that exists only for this proposal"
+              },
+              "Is_Funded": {
+                "type": "Boolean",
+                "required": false,
+                "description": "Whether the sponsor funded this team. Null until the decision; false when the sponsor funded the award without it"
+              }
+            },
+            "constraints": [
+              {
+                "rule": "Parent_Team_ID, when set, references a Team with the same Proposal_ID, and the Parent_Team_ID chain is acyclic."
               }
             ]
           },
@@ -4746,7 +4824,7 @@
         "story": "We commit and certify effort on funded work",
         "tables": {
           "TeamRole": {
-            "description": "A person's role on a proposal and, once funded, on the award or subaward, with effort allocation, date range, and credit attribution. Anchored like Budget: Proposal_ID is always set; Award_ID or Subaward_ID is set once the proposal is funded. On award creation the proposal-stage rows are copied as new rows that carry the agreement and point back through Previous_TeamRole_ID; the proposal-stage rows remain as the record of the proposed team. Limited to team staffing roles.",
+            "description": "A person's role on a proposal and, once funded, on the award or subaward, on the whole proposal or on one of its teams, with effort allocation, date range, and credit attribution. Anchored like Budget: Proposal_ID is always set; Award_ID or Subaward_ID is set once the proposal is funded. On award creation the proposal-stage rows are copied as new rows that carry the agreement and point back through Previous_TeamRole_ID; the proposal-stage rows remain as the record of the proposed team. Limited to team staffing roles.",
             "authoritative_source_note": "TeamRole.FTE_Percent is the authoritative committed-effort figure for an Award. The Effort table carries per-period, per-stage detail and is authoritative for actual effort questions (Charged, Certified).",
             "columns": {
               "TeamRole_ID": {
@@ -4798,6 +4876,15 @@
                 ],
                 "description": "The Subaward the role is on once the proposal is funded. At most one of Award_ID or Subaward_ID is non-null; both null while the row is proposal-stage"
               },
+              "Team_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Team",
+                  "column": "Team_ID"
+                },
+                "description": "The team the role is on, when the proposal has teams. Null means the whole proposal"
+              },
               "Previous_TeamRole_ID": {
                 "type": "ID",
                 "required": false,
@@ -4824,9 +4911,10 @@
                   "Cohort_Participant",
                   "Coach",
                   "Mentor",
-                  "Trainee"
+                  "Trainee",
+                  "Team_Lead"
                 ],
-                "description": "The person's role on the agreement",
+                "description": "The person's role on the agreement. Team_Lead leads one team and is set with Team_ID",
                 "synonyms": "Role, Position, Investigator Role, Personnel Role"
               },
               "Coach_Personnel_ID": {
@@ -4948,6 +5036,12 @@
                   "active_filter": "Is_Active = true AND Role_Value_ID resolves to Multi_PI AND Start_Date <= D AND (End_Date IS NULL OR End_Date >= D)",
                   "for_every": "date D"
                 }
+              },
+              {
+                "rule": "Team_ID, when set, references a Team with the same Proposal_ID."
+              },
+              {
+                "rule": "A row whose Role_Value_ID resolves to Team_Lead has Team_ID set, and that Team has no Organization_ID."
               }
             ]
           },
@@ -5323,6 +5417,15 @@
                 "conditional_required": "Exactly one of Award_ID or Subaward_ID non-null when Lifecycle_Stage is Approved, Current, or Actual",
                 "description": "The Subaward this budget belongs to at post-award stages. Exactly one of Award_ID or Subaward_ID is non-null when Lifecycle_Stage is Approved, Current, or Actual; both null at Proposed."
               },
+              "Team_ID": {
+                "type": "ID",
+                "required": false,
+                "references": {
+                  "table": "Team",
+                  "column": "Team_ID"
+                },
+                "description": "The team this line belongs to, when the sponsor asks for the budget by team. Null for a budget of the whole proposal"
+              },
               "Period_Start_Date": {
                 "type": "Date",
                 "required": true,
@@ -5389,15 +5492,19 @@
                 "rule": "Proposal_ID is required at every Lifecycle_Stage; exactly one of Award_ID or Subaward_ID is non-null when Lifecycle_Stage is Approved, Current, or Actual."
               },
               {
+                "rule": "Team_ID, when set, references a Team with the same Proposal_ID."
+              },
+              {
                 "rule": "Mode-specific required columns: Module_Count and Module_Size_Amount when Budget_Mode = 'Modular'; Budget_Category_ID and Amount when Budget_Mode = 'Itemized'."
               },
               {
-                "rule": "At most one row per (Proposal_ID, post-award anchor, Lifecycle_Stage, Period_Start_Date, Version_Number, Budget_Category_ID). For the uniqueness key, null Budget_Category_ID values are treated as a single distinct value.",
+                "rule": "At most one row per (Proposal_ID, post-award anchor, Team_ID, Lifecycle_Stage, Period_Start_Date, Version_Number, Budget_Category_ID). For the uniqueness key, null Team_ID and Budget_Category_ID values are each treated as a single distinct value.",
                 "structured": {
                   "type": "unique_scope",
                   "columns": [
                     "Proposal_ID",
                     "COALESCE(Award_ID, Subaward_ID)",
+                    "COALESCE(Team_ID, '__NULL__')",
                     "Lifecycle_Stage",
                     "Period_Start_Date",
                     "Version_Number",

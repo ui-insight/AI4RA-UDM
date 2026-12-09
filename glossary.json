@@ -3537,9 +3537,29 @@
       "udm": []
     },
     {
+      "term": "Team",
+      "also": "Component, core, subproject, thrust, work package",
+      "definition": "A part of one proposal or award that the sponsor treats as its own unit, with its own lead, people, and budget, such as a core or a research project in a center grant. It is not a separate award.",
+      "domain": "Proposal",
+      "udm": [
+        "Team",
+        "TeamRole.Team_ID",
+        "Budget.Team_ID"
+      ]
+    },
+    {
+      "term": "Team lead",
+      "also": "Core lead, project lead, core director",
+      "definition": "The person who leads a team within a proposal or award. A standing core's lead is the head of its organization.",
+      "domain": "People & organizations",
+      "udm": [
+        "TeamRole.Role_Value_ID=Team_Lead"
+      ]
+    },
+    {
       "term": "Team role",
       "also": "Project role, project team member",
-      "definition": "A person's role on a proposal and, once funded, on the award, with effort, dates, and credit share.",
+      "definition": "A person's role on a proposal and, once funded, on the award, with effort, dates, and credit share, either on the whole proposal or on one of its teams.",
       "domain": "Effort",
       "udm": [
         "TeamRole"

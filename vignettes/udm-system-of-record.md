@@ -91,7 +91,7 @@ Every table has a primary key named `TableName_ID`. The primary key is opaque (n
 
 ### Hierarchy
 
-Self-referencing parent/child relationships use a `Parent_TableName_ID` column: an organization's parent unit, an account's parent, an award's prime segment, a cascading subaward's parent, a two-level vocabulary's parent value. Used by Organization, Account, Award, Subaward, AllowedValues. A chain to an earlier row of the same table uses `Previous_TableName_ID` instead: the earlier-stage row (Budget, Effort, CostShare, Payment; see *Lifecycle_Stage discriminator*), the predecessor in a renewal cycle (ComplianceRequirement), the prior version (Document), the proposal-stage role an award-stage role was copied from (TeamRole), or the predecessor in a lineage (Proposal, Award). A reporting line between positions uses `Reports_To_Position_ID`, since people report along lines that can differ from how organizations nest. A hierarchy and a chain are different relationships and carry different names.
+Self-referencing parent/child relationships use a `Parent_TableName_ID` column: an organization's parent unit, an account's parent, an award's prime segment, a cascading subaward's parent, a team's parent team, a two-level vocabulary's parent value. Used by Organization, Account, Award, Subaward, Team, AllowedValues. A chain to an earlier row of the same table uses `Previous_TableName_ID` instead: the earlier-stage row (Budget, Effort, CostShare, Payment; see *Lifecycle_Stage discriminator*), the predecessor in a renewal cycle (ComplianceRequirement), the prior version (Document), the proposal-stage role an award-stage role was copied from (TeamRole), or the predecessor in a lineage (Proposal, Award). A reporting line between positions uses `Reports_To_Position_ID`, since people report along lines that can differ from how organizations nest. A hierarchy and a chain are different relationships and carry different names.
 
 ### Role-named foreign keys
 
@@ -512,6 +512,9 @@ The following rules require enforcement beyond what a single column declaration 
 | Terms | Exactly one of `Award_ID` or `Subaward_ID` is non-null |
 | Terms | One Terms row per parent agreement |
 | TeamRole | At most one of `Award_ID` or `Subaward_ID` is non-null; both are null while the row is proposal-stage |
+| TeamRole | `Team_ID`, when set, references a Team with the same `Proposal_ID` |
+| TeamRole | A row whose `Role_Value_ID` resolves to Team_Lead has `Team_ID` set, and that Team has no `Organization_ID` |
+| Team | `Parent_Team_ID`, when set, references a Team with the same `Proposal_ID`, and the `Parent_Team_ID` chain is acyclic |
 | TeamRole | When `Award_ID` is set, `Award.Proposal_ID` equals this row's `Proposal_ID`; when `Subaward_ID` is set, `Subaward.Proposal_ID` equals it |
 | TeamRole | `Previous_TeamRole_ID`, when set, references a row with the same `Proposal_ID` whose `Award_ID` and `Subaward_ID` are both null |
 | TeamRole | For a given (proposal or agreement, `Personnel_ID`, `Role_Value_ID`), the `(Start_Date, End_Date)` ranges are non-overlapping (null `End_Date` is treated as +infinity) |
@@ -526,7 +529,8 @@ The following rules require enforcement beyond what a single column declaration 
 | Effort | For a given (`TeamRole_ID`, `Lifecycle_Stage`) and active rows only (`Is_Active = true`), the `(Period_Start_Date, Period_End_Date)` ranges are non-overlapping |
 | Budget | `Proposal_ID` is required at every Lifecycle_Stage; exactly one of `Award_ID` or `Subaward_ID` is non-null when `Lifecycle_Stage` is Approved, Current, or Actual |
 | Budget | Mode-specific required columns: `Module_Count` and `Module_Size_Amount` when `Budget_Mode = 'Modular'`; `Budget_Category_ID` and `Amount` when `Budget_Mode = 'Itemized'` |
-| Budget | At most one row per (`Proposal_ID`, post-award anchor, `Lifecycle_Stage`, `Period_Start_Date`, `Version_Number`, `Budget_Category_ID`), where the post-award anchor is the non-null one of `Award_ID` or `Subaward_ID` (or null at the Proposed stage). For the uniqueness key, null `Budget_Category_ID` values are treated as a single distinct value |
+| Budget | At most one row per (`Proposal_ID`, post-award anchor, `Team_ID`, `Lifecycle_Stage`, `Period_Start_Date`, `Version_Number`, `Budget_Category_ID`), where the post-award anchor is the non-null one of `Award_ID` or `Subaward_ID` (or null at the Proposed stage). For the uniqueness key, null `Team_ID` and `Budget_Category_ID` values are each treated as a single distinct value |
+| Budget | `Team_ID`, when set, references a Team with the same `Proposal_ID` |
 | Budget | For a given (`Proposal_ID`, post-award anchor, `Lifecycle_Stage`) and active rows only (`Is_Active = true`), the `(Period_Start_Date, Period_End_Date)` ranges are non-overlapping |
 | Budget | **Outer-edge coverage.** For an Award (or Subaward), the MAX `Period_End_Date` across active Current-stage Budget rows for that anchor equals the Award's `Current_End_Date` (or Subaward's `Current_End_Date`). When an end-date-changing Modification advances `Current_End_Date`, a new Current-stage Budget row is created (per *Modification effect on the Budget chain*) so this equality is restored. Intermediate period rows may have earlier `Period_End_Date` values by design — the invariant binds only the latest period |
 | Budget | **Inner-edge coverage.** For an Award (or Subaward), the MIN `Period_Start_Date` across active Current-stage Budget rows for that anchor equals the Award's `Original_Start_Date` (or Subaward's `Original_Start_Date`). The chain rules above keep this equality stable across Modifications |
@@ -901,6 +905,23 @@ While an attempt is Submitting, no new attempt is made for the Proposal and the 
 | Package_Hash | Hash | conditional | SHA-256 of the assembled package as transmitted, so a sign-off can be matched to what went out. Required when `Attempt_Status` is any value other than Unsubmitted |
 | Notes | LongText | optional | Validation messages, the reason for a recall |
 
+#### Team
+
+A part of one proposal, and of the award it becomes, that the sponsor treats as its own unit, with its own lead, people, and budget: the overall project, an administrative core, a core, or a research project in a center or program project grant. It is not a separate award, a funding segment (`Award.Parent_Award_ID`), or a subaward. Rows exist only when the sponsor recognizes parts; a single-project proposal has none. The award reaches its teams through `Award.Proposal_ID`, with no copy step.
+
+| Column | Type | Required | Notes |
+|---|---|---|---|
+| Team_ID | ID | required | PK |
+| Proposal_ID | ID | required | → Proposal. The proposal the team is part of |
+| Parent_Team_ID | ID | optional | → Team. The team this one sits under, such as a project under the overall team. Null at the top |
+| Team_Type_Value_ID | ID | required | → AllowedValues with `Value_Group = 'TeamType'`. Recommended values: Overall / Administrative_Core / Core / Project / Other |
+| Team_Name | MediumName | required | The team's name, for example Core B: Biostatistics |
+| Sponsor_Team_Identifier | ShortCode | optional | The sponsor's identifier for the team, such as an NIH sub-project number |
+| Organization_ID | ID | optional | → Organization. The standing organization a core is, when it exists apart from this proposal. Its lead is then the holder of the organization's Head position, so the team has no Team_Lead TeamRole. Null for a team that exists only for this proposal |
+| Is_Funded | Boolean | optional | Whether the sponsor funded this team. Null until the decision; false when the sponsor funded the award without it |
+
+People join a team through `TeamRole.Team_ID`, and budget lines through `Budget.Team_ID`; both are null for the whole proposal. Members report to their team's lead, and a team's lead reports to the lead of its parent team, or to the PI at the top.
+
 #### PreAwardAuthorization
 
 An institutional pre-award authorization to spend at-risk on a Proposal that has been favorably reviewed but not yet officially awarded. The institution accepts the financial risk in exchange for not delaying the work. Distinct from a Modification with `Pre_Award_Costs_Amount` (which captures retrospective pre-award costs on an executed Award).
@@ -1119,8 +1140,9 @@ Roles attach to the proposal first and to the funding instrument (Award or Subaw
 | Proposal_ID | ID | required | → Proposal. The proposal the role was proposed on. Always set; stable across the proposal-stage row and the award-stage rows copied from it |
 | Award_ID | ID | conditional | → Award. Set once the proposal is funded. At most one of `Award_ID` or `Subaward_ID` is non-null; both null while the row is proposal-stage |
 | Subaward_ID | ID | conditional | → Subaward. Set once the proposal is funded. At most one of `Award_ID` or `Subaward_ID` is non-null; both null while the row is proposal-stage |
+| Team_ID | ID | optional | → Team. The team the role is on, when the proposal has teams. Null means the whole proposal |
 | Previous_TeamRole_ID | ID | optional | → TeamRole. Chain pointer: an award-stage row points at the proposal-stage row it was copied from; null on proposal-stage rows and on roles added after funding |
-| Role_Value_ID | ID | required | → AllowedValues with `Value_Group = 'TeamRole'`. Recommended values: PI / Co_PI / Co_I / Multi_PI / Coordinator / Cohort_Participant / Coach / Mentor / Trainee |
+| Role_Value_ID | ID | required | → AllowedValues with `Value_Group = 'TeamRole'`. Recommended values: PI / Co_PI / Co_I / Multi_PI / Coordinator / Cohort_Participant / Coach / Mentor / Trainee / Team_Lead. Team_Lead leads one team and is set with `Team_ID` |
 | Coach_Personnel_ID | ID | optional | → Personnel. For cohort participation |
 | FTE_Percent | Percent | optional | Committed effort percentage (0.00–100.00). The authoritative "what was promised" figure. Institutions typically arrange a person's concurrent FTE commitments not to exceed 100%, but this is a data invariant the institution maintains; the spec does not enforce a per-person sum constraint |
 | Credit_Percent | Percent | optional | Investigator credit allocation. Institutions that allocate credit typically arrange `Credit_Percent` to sum to 100 across active credit-bearing roles on the parent agreement, but this is a data invariant the institution maintains; the spec does not enforce a sum-to-100 constraint. Some institutions skip credit allocation, allow tolerances during transitions, or apply waivers |
@@ -1172,6 +1194,7 @@ Detailed line items for a budget at a specific lifecycle stage. Each Budget row 
 | Proposal_ID | ID | required | → Proposal. The originating Proposal; stable across all Lifecycle_Stages. The `Previous_Budget_ID` chain spans the Proposed → Approved → Current → Actual progression without changing anchor |
 | Award_ID | ID | conditional | → Award. Exactly one of Award_ID or Subaward_ID is non-null when Lifecycle_Stage is Approved, Current, or Actual |
 | Subaward_ID | ID | conditional | → Subaward. Exactly one of Award_ID or Subaward_ID is non-null when Lifecycle_Stage is Approved, Current, or Actual |
+| Team_ID | ID | optional | → Team. The team this line belongs to, when the sponsor asks for the budget by team. Null for a budget of the whole proposal |
 | Period_Start_Date | Date | required | |
 | Period_End_Date | Date | required | |
 | Version_Number | Count | required | Revision number within (`Proposal_ID`, post-award anchor, `Lifecycle_Stage`, `Period_Start_Date`). Starts at 1 in each stage and increments per revision |
@@ -1478,7 +1501,7 @@ Institution-specific controlled vocabularies. The `Value_Group` column names a f
 | Parent_AllowedValue_ID | ID | optional | → AllowedValues. Self-referencing. Set when the vocabulary is two-level: this row is a member of the value set that its parent row defines. CommunicationResponseValue rows carry the CommunicationResponseType row they answer as parent |
 | Canonical_Value_Code | ShortCode | optional | The canonical code (across institutions) that this local code maps to. Null when the local code has no canonical equivalent. Used by cross-institution queries to normalize values |
 
-**Canonical Value_Group names:** ContactType, OrganizationCapability, TeamRole, OrganizationRole, ProtocolRole, FundType, TransactionType, ModificationEventType, ActionType, DocumentType, FinanceCodePurpose, COIRelationshipType, CostShareCommitmentType, RestrictionType, DeadlineType, ProposalType, FundingMechanism, ComplianceReviewPathway, ComplianceClassificationLevel, CommunicationResponseType, CommunicationResponseValue, SubmissionChannel, ApprovalStepType, ReviewTopic.
+**Canonical Value_Group names:** ContactType, OrganizationCapability, TeamRole, OrganizationRole, ProtocolRole, FundType, TransactionType, ModificationEventType, ActionType, DocumentType, FinanceCodePurpose, COIRelationshipType, CostShareCommitmentType, RestrictionType, DeadlineType, ProposalType, FundingMechanism, ComplianceReviewPathway, ComplianceClassificationLevel, CommunicationResponseType, CommunicationResponseValue, SubmissionChannel, TeamType, ApprovalStepType, ReviewTopic.
 
 #### BudgetCategory
 
